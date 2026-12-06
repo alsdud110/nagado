@@ -26,7 +26,7 @@
 | Android 릴리스 서명 | gradle 설정 완료(`android/key.properties` 가 있으면 그 키, 없으면 debug 키). 출시 빌드는 R8 + `proguard-rules.pro` | 업로드 키(`android/upload-keystore.jks`)를 만들고 `key.properties.example` 을 복사해 채운다. 둘 다 저장소에 올리지 않고 따로 백업한다 |
 | iOS 서명 팀 | `project.pbxproj` 에 `DEVELOPMENT_TEAM` 없음 | Xcode에서 Runner › Signing & Capabilities 팀 지정 |
 | 위치기반서비스 신고 | 확인 안 함 | 아래 4번. 출시 전에 KISA에 문의해서 결정한다 |
-| Supabase 서버 지역 | 확인 안 함 | 대시보드 Settings › General › Region 확인. 처리방침 5번 '이전 국가'에 실제 국가를 적는다 |
+| Supabase 서버 지역 | 완료: 호주 시드니(ap-southeast-2). 처리방침 5번에 반영 | 없음 |
 | 가로 화면 | 완료: iOS·Android 세로 고정. iOS는 아이폰 전용(TARGETED_DEVICE_FAMILY=1)이라 iPad 스크린샷이 필요 없다 | 없음 |
 | 버전 | `pubspec.yaml` `1.0.0+1` | 올릴 때마다 `+` 뒤 숫자를 올린다 |
 | 실기기 확인 | 알림, 정확한 위치 권한, 아이콘, 스플래시를 실기기에서 못 봄 | TestFlight·내부 테스트 트랙에서 확인 |
