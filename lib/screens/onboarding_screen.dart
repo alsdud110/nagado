@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_state.dart';
-import '../data/models.dart';
+import '../data/location.dart';
 import '../data/places.dart';
 import '../theme/tokens.dart';
 import '../ui/motion.dart';
 import '../ui/text_anim.dart';
+import '../ui/korean.dart';
 import '../ui/widgets.dart';
+import 'location_consent.dart';
 import 'place_picker.dart';
 
-/// 첫 실행 안내 4장: 소개 → 점수 → 제일 좋은 시간 → 동네·민감도 설정.
+/// 첫 실행 안내 4장: 소개 → 점수 → 제일 좋은 시간 → 위치 동의(지금 있는 동네 기온).
+/// 동의하지 않거나 위치를 못 찾으면 그 장에서 동네를 직접 고른다. 민감 항목은 설정에서 고른다.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -21,7 +24,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _pager = PageController();
   int _page = 0;
   final List<Place> _picked = [];
-  Sensitivity _sens = const Sensitivity();
+  _Locate _locate = _Locate.ask;
+  String? _failMessage;
   bool _saving = false;
 
   static const _pages = 4;
@@ -41,12 +45,49 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _finish() async {
+    switch (_locate) {
+      case _Locate.ask:
+        return _agree();
+      case _Locate.locating:
+        return;
+      case _Locate.found:
+        return _start(AppScope.read(context).places);
+      case _Locate.pick:
+        break;
+    }
     if (_picked.isEmpty) {
       showAppSnack(context, '동네를 하나 이상 골라 주세요');
       return;
     }
+    await _start(_picked);
+  }
+
+  Future<void> _start(List<Place> places) async {
     setState(() => _saving = true);
-    await AppScope.read(context).completeOnboarding(picked: _picked, sens: _sens);
+    final app = AppScope.read(context);
+    await app.completeOnboarding(picked: places, sens: app.sensitivity);
+  }
+
+  /// 동의 → 시스템 권한 → 위치를 동으로 바꾸고 그 날씨까지 받아 온다(locateAndShow).
+  Future<void> _agree() async {
+    final app = AppScope.read(context);
+    setState(() => _locate = _Locate.locating);
+    await app.setLocationConsent(true);
+    final r = await app.locateAndShow(force: true);
+    if (!mounted) return;
+    setState(() {
+      if (r is LocationOk) {
+        _locate = _Locate.found;
+      } else {
+        _locate = _Locate.pick;
+        _failMessage = r is LocationFail ? r.message : null;
+      }
+    });
+  }
+
+  Future<void> _refuse() async {
+    await AppScope.read(context).setLocationConsent(false);
+    if (mounted) setState(() => _locate = _Locate.pick);
   }
 
   Future<void> _pickMore() async {
@@ -57,6 +98,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final last = _page == _pages - 1;
+    final label = !last ? '다음' : switch (_locate) { _Locate.ask => '동의하고 시작', _Locate.found => '점수 보러 가기', _ => '시작하기' };
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
@@ -89,19 +131,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const _IntroPage(),
                 const _ScorePage(),
                 const _BestTimePage(),
-                _SetupPage(
-                  picked: _picked,
-                  sens: _sens,
-                  onToggle: (p) => setState(() => _picked.contains(p) ? _picked.remove(p) : _picked.add(p)),
-                  onMore: _pickMore,
-                  onSens: (s) => setState(() => _sens = s),
-                ),
+                switch (_locate) {
+                  _Locate.ask => const _ConsentPage(),
+                  _Locate.locating => const _PageBody(title: ['지금 계신 곳을', '찾고 있어요'], sub: '잠깐이면 돼요.', art: SizedBox()),
+                  _Locate.found => const _HerePage(),
+                  _Locate.pick => _SetupPage(
+                      picked: _picked,
+                      message: _failMessage,
+                      onToggle: (p) => setState(() => _picked.contains(p) ? _picked.remove(p) : _picked.add(p)),
+                      onMore: _pickMore,
+                    ),
+                },
               ],
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.sm, AppSpace.xl, AppSpace.lg),
-            child: PrimaryButton(label: last ? '시작하기' : '다음', onTap: _next, busy: _saving),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              PrimaryButton(label: label, onTap: _next, busy: _saving || (last && _locate == _Locate.locating)),
+              if (last && _locate == _Locate.ask) TextButton(onPressed: _refuse, child: Text('동의 안 하고 직접 고를게요', style: AppText.label)),
+            ]),
           ),
         ]),
       ),
@@ -123,7 +172,7 @@ class _PageBody extends StatelessWidget {
           LineStagger(children: [
             for (final t in title) Text(t, style: AppText.title),
             const SizedBox(height: AppSpace.md),
-            Text(sub, style: AppText.body.copyWith(color: AppColors.inkSoft)),
+            Text(keepWords(sub), style: AppText.body.copyWith(color: AppColors.inkSoft)),
           ]),
           Expanded(child: Align(alignment: Alignment.centerLeft, child: art)),
         ]),
@@ -141,9 +190,8 @@ class _IntroPage extends StatelessWidget {
           WaveText('나가도 돼?', style: AppText.title.copyWith(fontSize: 56, letterSpacing: -2.5, height: 1.1)),
           const SizedBox(height: AppSpace.xl),
           LineStagger(delay: const Duration(milliseconds: 700), children: [
-            Text('날씨, 미세먼지, 자외선, 꽃가루.', style: AppText.headline.copyWith(color: AppColors.inkSoft)),
-            Text('하나씩 따로 보지 마세요.', style: AppText.headline.copyWith(color: AppColors.inkSoft)),
-            Text('점수 하나로 알려 줄게요.', style: AppText.headline),
+            Text('날씨, 미세먼지, 자외선, 꽃가루를', style: AppText.headline.copyWith(color: AppColors.inkSoft)),
+            Text('점수 하나로 알려 줘요.', style: AppText.headline),
           ]),
           const Spacer(flex: 3),
         ]),
@@ -163,7 +211,7 @@ class _ScorePage extends StatelessWidget {
           ScoreMeter(score: 82, color: AppColors.forScore(82)),
           const SizedBox(height: AppSpace.xl),
           LineStagger(delay: const Duration(milliseconds: 400), children: [
-            for (final (s, g) in const [(80, '80 이상', '나가자!'), (60, '60 이상', '괜찮아요'), (40, '40 이상', '애매해요'), (0, '그 아래', '웬만하면 집')].map((e) => (e.$1, '${e.$2}   ${e.$3}')))
+            for (final (s, g) in const [(80, '80 이상', '나가자!'), (60, '60 이상', '괜찮아요'), (40, '40 이상', '애매해요'), (20, '20 이상', '웬만하면 집'), (0, '그 아래', '오늘은 집')].map((e) => (e.$1, '${e.$2}   ${e.$3}')))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -186,7 +234,7 @@ class _BestTimePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _PageBody(
         title: const ['오늘 제일 좋은', '시간도 알려 줘요'],
-        sub: '시간대별 점수를 보고 산책, 빨래, 운동하기 좋은 때를 고르세요.',
+        sub: '시간대별 점수를 보고 나가기 좋은 때를 고르세요.',
         art: Padding(
           padding: EdgeInsets.zero,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -199,7 +247,7 @@ class _BestTimePage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpace.lg),
-            HourlyBars(hours: _hours, scores: _scores, nowIndex: 0, bestFrom: 6, height: 110),
+            HourlyChart(hours: _hours, scores: _scores, nowIndex: 0, bestFrom: 6, height: 110),
           ]),
         ),
       );
@@ -208,17 +256,15 @@ class _BestTimePage extends StatelessWidget {
 class _SetupPage extends StatelessWidget {
   const _SetupPage({
     required this.picked,
-    required this.sens,
+    required this.message,
     required this.onToggle,
     required this.onMore,
-    required this.onSens,
   });
 
   final List<Place> picked;
-  final Sensitivity sens;
+  final String? message;
   final ValueChanged<Place> onToggle;
   final VoidCallback onMore;
-  final ValueChanged<Sensitivity> onSens;
 
   @override
   Widget build(BuildContext context) {
@@ -231,7 +277,7 @@ class _SetupPage extends StatelessWidget {
           Text('어디 날씨를', style: AppText.title),
           Text('볼까요?', style: AppText.title),
           const SizedBox(height: AppSpace.md),
-          Text('집, 회사처럼 자주 있는 곳을 골라 주세요. 나중에 바꿀 수 있어요.', style: AppText.body.copyWith(color: AppColors.inkSoft)),
+          Text(keepWords(message == null ? '집, 회사처럼 자주 있는 곳을 골라 주세요. 나중에 바꿀 수 있어요.' : '$message.'), style: AppText.body.copyWith(color: AppColors.inkSoft)),
         ]),
         const SizedBox(height: AppSpace.xl),
         Text('서울', style: AppText.label),
@@ -239,20 +285,59 @@ class _SetupPage extends StatelessWidget {
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final p in seoul) ChoiceChipX(label: p.name, on: picked.contains(p), onTap: () => onToggle(p)),
           for (final p in extra) ChoiceChipX(label: p.name, on: true, onTap: () => onToggle(p)),
-          ChoiceChipX(label: '+ 다른 지역', on: false, onTap: onMore, dashed: true),
-        ]),
-        const SizedBox(height: AppSpace.xl),
-        Text('특히 신경 쓰이는 게 있나요?', style: AppText.headline.copyWith(fontSize: 17)),
-        const SizedBox(height: 4),
-        Text('고른 항목은 점수에서 더 크게 감점해요.', style: AppText.caption.copyWith(fontSize: 13)),
-        const SizedBox(height: AppSpace.md),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          ChoiceChipX(label: '미세먼지', on: sens.dust, onTap: () => onSens(sens.copyWith(dust: !sens.dust))),
-          ChoiceChipX(label: '더위', on: sens.heat, onTap: () => onSens(sens.copyWith(heat: !sens.heat))),
-          ChoiceChipX(label: '추위', on: sens.cold, onTap: () => onSens(sens.copyWith(cold: !sens.cold))),
-          ChoiceChipX(label: '꽃가루', on: sens.pollen, onTap: () => onSens(sens.copyWith(pollen: !sens.pollen))),
+          ChoiceChipX(label: '+ 다른 동네', on: false, onTap: onMore, dashed: true),
         ]),
       ],
+    );
+  }
+}
+
+enum _Locate { ask, locating, found, pick }
+
+/// 마지막 장 처음: 위치정보 수집·이용 동의.
+class _ConsentPage extends StatelessWidget {
+  const _ConsentPage();
+
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.xxl, AppSpace.xl, AppSpace.xl),
+        children: [
+          LineStagger(children: [
+            Text('지금 있는 동네', style: AppText.title),
+            Text('날씨부터 볼까요?', style: AppText.title),
+            const SizedBox(height: AppSpace.md),
+            Text(keepWords('앱을 열 때마다 지금 있는 동을 찾아서 그 점수를 첫 화면에 보여 줘요.'), style: AppText.body.copyWith(color: AppColors.inkSoft)),
+          ]),
+          const SizedBox(height: AppSpace.xl),
+          const ConsentRows(),
+          const SizedBox(height: AppSpace.sm),
+          Text(keepWords('동의하지 않아도 동네를 직접 골라 쓸 수 있어요. 설정에서 언제든 바꿀 수 있어요.'), style: AppText.caption.copyWith(fontSize: 12.5)),
+        ],
+      );
+}
+
+/// 위치를 찾았을 때: "지금 계신 서초2동은 / 7℃예요"(기온은 큰 숫자).
+class _HerePage extends StatelessWidget {
+  const _HerePage();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final name = josa(app.place?.name ?? '', '은', '는');
+    final temp = app.conditions?.now.temp.round();
+    if (temp == null) return _PageBody(title: ['지금 계신 곳은', app.place?.name ?? ''], sub: '날씨는 다음 화면에서 보여 줄게요.', art: const SizedBox());
+    return _PageBody(
+      title: ['지금 계신', name],
+      sub: '',
+      // 문장이 "서초2동은 → 7℃예요"로 이어지게 설명은 숫자 아래에 둔다.
+      art: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          CountUpText(value: temp, style: AppText.display.copyWith(fontSize: 140)),
+          Text('℃예요', style: AppText.title),
+        ]),
+        const SizedBox(height: AppSpace.md),
+        Text(keepWords('지금 나가도 되는지 점수로 보여 줄게요.'), style: AppText.body.copyWith(color: AppColors.inkSoft)),
+      ]),
     );
   }
 }

@@ -24,6 +24,14 @@ void main() {
     expect(OutingScore.headline(c, c.nowIndex, r), startsWith('2시간 뒤 비가 와요'));
   });
 
+  test('안내 문장은 막연한 말 대신 실제 값을 말한다', () {
+    final cold = sampleConditions(SampleScenario.cold, '강동구');
+    final r = OutingScore.at(cold, cold.nowIndex);
+    expect(OutingScore.headline(cold, cold.nowIndex, r), '체감 ${r.feelsLike}℃예요. 두꺼운 겉옷을 입으세요');
+    final dust = sampleConditions(SampleScenario.dust, '강동구');
+    expect(OutingScore.headline(dust, dust.nowIndex, OutingScore.at(dust, dust.nowIndex)), contains('단계예요'));
+  });
+
   test('best window never points to the past', () {
     for (final s in SampleScenario.values) {
       final c = sampleConditions(s, 'x');
@@ -68,5 +76,15 @@ void main() {
   test('josa', () {
     expect(josa('부산', '을', '를'), '부산을');
     expect(josa('강동구', '을', '를'), '강동구를');
+  });
+
+  test('등급 문구는 그 등급 후보 중 하나이고, 같은 날 같은 점수면 같다', () {
+    final day = DateTime(2026, 12, 6);
+    for (var score = 0; score <= 100; score++) {
+      final g = Grade.of(score);
+      expect(g.phrases, contains(g.phrase(score, day)));
+      expect(g.phrase(score, day), g.phrase(score, day.add(const Duration(hours: 5))));
+    }
+    expect(Grade.values.expand((g) => g.phrases).length, greaterThanOrEqualTo(20));
   });
 }

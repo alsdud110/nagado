@@ -22,9 +22,21 @@ class NagadoApp extends StatelessWidget {
           title: '나가도 돼?',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(),
+          scrollBehavior: const _NoStretch(),
           home: const _Root(),
         ),
       );
+}
+
+/// 끝까지 스크롤했을 때 안드로이드 늘어남(stretch)과 iOS 튕김을 모두 끈다.
+class _NoStretch extends MaterialScrollBehavior {
+  const _NoStretch();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const ClampingScrollPhysics();
 }
 
 class _Root extends StatelessWidget {
@@ -71,8 +83,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final app = AppScope.read(context);
     // 위치를 찾는 동안 빈 화면이 되지 않게, 저장된 동네(지난번 현재 위치 포함) 날씨부터 띄운다.
     if (app.conditions == null && !app.loading) unawaited(app.refresh());
+    // 온보딩에서 방금 찾았으면 2분 간격 제한으로 다시 찾지 않는다. 앱을 새로 열면 늘 찾는다.
     if (app.locationConsent == true) {
-      await app.locateAndShow(force: true);
+      await app.locateAndShow();
       return;
     }
     if (app.locationConsent == null && mounted) await askLocationConsent(context);

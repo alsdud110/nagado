@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
 import '../theme/tokens.dart';
+import 'korean.dart';
 
 /// 모션 규칙 한 곳에 모음.
 ///
@@ -25,6 +27,9 @@ abstract final class Motion {
   static const lineStep = Duration(milliseconds: 90);
 }
 
+/// 스낵바·토스트가 뜨는 높이: 탭 바(62 + 아래 여백) 바로 위.
+const _aboveTabBar = 84.0;
+
 OverlayEntry? _snackEntry;
 OverlayEntry? _toastEntry;
 
@@ -34,7 +39,8 @@ void showAppSnack(BuildContext context, String message) {
   _snackEntry = null;
   final overlay = Overlay.of(context, rootOverlay: true);
   late OverlayEntry entry;
-  entry = OverlayEntry(builder: (_) => _TimedOverlay(
+  // 부른 쪽 context 는 쓰지 않는다. 지운 동네 행처럼 곧 사라질 수 있다.
+  entry = OverlayEntry(builder: (oc) => _TimedOverlay(
         inDuration: Motion.snackIn,
         outDuration: Motion.snackOut,
         hold: Motion.snackHold,
@@ -47,7 +53,7 @@ void showAppSnack(BuildContext context, String message) {
           return Positioned(
             left: AppSpace.lg,
             right: AppSpace.lg,
-            bottom: MediaQuery.paddingOf(context).bottom + 84,
+            bottom: MediaQuery.paddingOf(oc).bottom + _aboveTabBar,
             child: SlideTransition(
               position: Tween(begin: const Offset(0, 1.6), end: Offset.zero).animate(curved),
               child: _Pill(message: message, dark: true),
@@ -59,13 +65,13 @@ void showAppSnack(BuildContext context, String message) {
   overlay.insert(entry);
 }
 
-/// 제자리에서 fade 로 나타났다 사라지는 토스트.
+/// 탭 바 바로 위 제자리에서 fade 로 나타났다 사라지는 토스트.
 void showAppToast(BuildContext context, String message) {
   _toastEntry?.remove();
   _toastEntry = null;
   final overlay = Overlay.of(context, rootOverlay: true);
   late OverlayEntry entry;
-  entry = OverlayEntry(builder: (_) => _TimedOverlay(
+  entry = OverlayEntry(builder: (oc) => _TimedOverlay(
         inDuration: Motion.toastFade,
         outDuration: Motion.toastFade,
         hold: Motion.toastHold,
@@ -73,13 +79,11 @@ void showAppToast(BuildContext context, String message) {
           entry.remove();
           if (_toastEntry == entry) _toastEntry = null;
         },
-        builder: (anim) => Positioned.fill(
-          child: IgnorePointer(
-            child: Align(
-              alignment: const Alignment(0, 0.35),
-              child: FadeTransition(opacity: anim, child: _Pill(message: message, dark: false)),
-            ),
-          ),
+        builder: (anim) => Positioned(
+          left: AppSpace.lg,
+          right: AppSpace.lg,
+          bottom: MediaQuery.paddingOf(oc).bottom + _aboveTabBar,
+          child: IgnorePointer(child: FadeTransition(opacity: anim, child: _Pill(message: message, dark: false))),
         ),
       ));
   _toastEntry = entry;
@@ -102,7 +106,7 @@ class _Pill extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
               border: dark ? null : Border.all(color: AppColors.ink, width: 1.2),
             ),
-            child: Text(message, style: AppText.label.copyWith(color: dark ? Colors.white : AppColors.ink, fontSize: 14)),
+            child: Text(keepWords(message), style: AppText.label.copyWith(color: dark ? Colors.white : AppColors.ink, fontSize: 14)),
           ),
         ),
       );
@@ -205,6 +209,49 @@ Future<T?> showAppSheet<T>(BuildContext context, WidgetBuilder builder) => showG
         child: child,
       ),
     );
+
+/// 실시간 표시 초록 점. 퍼져 나가는 고리와 함께 계속 깜빡인다.
+class LiveDot extends StatefulWidget {
+  const LiveDot({super.key, this.size = 8});
+  final double size;
+
+  @override
+  State<LiveDot> createState() => _LiveDotState();
+}
+
+class _LiveDotState extends State<LiveDot> with SingleTickerProviderStateMixin {
+  late final c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.size;
+    return SizedBox.square(
+      dimension: s * 2.2,
+      child: AnimatedBuilder(
+        animation: c,
+        builder: (_, _) {
+          final t = Curves.easeOut.transform(c.value);
+          // 점 자체도 밝아졌다 흐려졌다(깜빡), 고리는 퍼지며 사라진다.
+          final blink = 0.35 + 0.65 * (0.5 + 0.5 * math.cos(c.value * 2 * math.pi));
+          return Stack(alignment: Alignment.center, children: [
+            Container(
+              width: s * (1 + 1.2 * t),
+              height: s * (1 + 1.2 * t),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.live.withValues(alpha: 0.4 * (1 - t))),
+            ),
+            Container(width: s, height: s, decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.live.withValues(alpha: blink))),
+          ]);
+        },
+      ),
+    );
+  }
+}
 
 /// 값이 true 가 될 때 톡 튀는 스프링 스케일.
 class SpringPop extends StatefulWidget {

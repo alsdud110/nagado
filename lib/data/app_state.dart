@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'alerts.dart';
 import 'location.dart';
 import 'models.dart';
 import 'places.dart';
@@ -21,9 +22,11 @@ class AppState extends ChangeNotifier {
   static const _kMorning = 'morning_alert';
   static const _kMorningAt = 'morning_alert_at';
   static const _kRainAlert = 'rain_alert';
+  static const _kRainNotified = 'rain_alert_for';
   static const _kScenario = 'sample_scenario';
   static const _kLocConsent = 'location_consent';
   static const _kLocConsentAt = 'location_consent_at';
+  static const _kHome = 'home_place';
 
   /// 다른 앱에 갔다 돌아올 때마다 위치를 다시 잡지 않도록 하는 최소 간격.
   /// (안드로이드는 권한 팝업이 닫힐 때도 앱이 다시 열린 것으로 친다.)
@@ -44,10 +47,13 @@ class AppState extends ChangeNotifier {
   bool onboarded = false;
   List<Place> places = [];
   int selected = 0;
+
+  /// '내 집'으로 고정한 동네. 목록 맨 위에 둔다.
+  Place? home;
   Sensitivity sensitivity = const Sensitivity();
-  bool morningAlert = true;
+  bool morningAlert = false; // 알림은 아직 동작하지 않아 기본은 끔
   int morningAlertMinutes = 7 * 60 + 30;
-  bool rainAlert = true;
+  bool rainAlert = false;
 
   /// 위치정보 수집·이용 동의. null 이면 아직 묻지 않음.
   bool? locationConsent;
@@ -71,11 +77,13 @@ class AppState extends ChangeNotifier {
     s.onboarded = prefs.getBool(_kOnboarded) ?? false;
     s.places = _decodePlaces(prefs.getString(_kPlaces));
     s.selected = prefs.getInt(_kSelected) ?? 0;
+    final home = prefs.getString(_kHome);
+    if (home != null) s.home = Place.fromJson(jsonDecode(home) as Map<String, dynamic>);
     final sens = prefs.getString(_kSens);
     if (sens != null) s.sensitivity = Sensitivity.fromJson(jsonDecode(sens) as Map<String, dynamic>);
-    s.morningAlert = prefs.getBool(_kMorning) ?? true;
+    s.morningAlert = prefs.getBool(_kMorning) ?? false;
     s.morningAlertMinutes = prefs.getInt(_kMorningAt) ?? 7 * 60 + 30;
-    s.rainAlert = prefs.getBool(_kRainAlert) ?? true;
+    s.rainAlert = prefs.getBool(_kRainAlert) ?? false;
     s.locationConsent = prefs.getBool(_kLocConsent);
     s.locationConsentAt = DateTime.tryParse(prefs.getString(_kLocConsentAt) ?? '');
     final sc = prefs.getInt(_kScenario) ?? 0;
@@ -123,6 +131,7 @@ class AppState extends ChangeNotifier {
       conditions = await _source.load(p);
       _cache[p] = conditions!;
       unawaited(_loadOthers(p));
+      if (rainAlert) unawaited(_scheduleRain(conditions!));
     } catch (e, st) {
       // 사용자에게는 일반 문구만 보여주고, 상세는 로그로만 남긴다.
       debugPrint('conditions load failed: $e\n$st');
@@ -163,11 +172,51 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// [p]를 '내 집'으로 고정해 목록 맨 위로 올린다(첫 화면은 그대로). 이미 내 집이면 고정만 푼다.
+  /// 현재 위치는 움직이면 바뀌므로, 지금 그 동을 일반 동네로 떼어 내 고정한다(현재 위치 칸은 그대로 남는다).
+  /// 동을 못 찾은 현재 위치는 고정할 수 없다(false).
+  Future<bool> toggleHome(Place p) async {
+    final fromCurrent = p.isCurrent;
+    if (fromCurrent) {
+      if (p.code == null) return false;
+      p = Place(p.name, p.lat, p.lon, code: p.code, area: p.area);
+    }
+    // 현재 위치 칸에서 누르면 늘 고정(이미 그 동이 내 집이어도 풀지 않는다).
+    if (home == p && !fromCurrent) {
+      home = null;
+      await _prefs.remove(_kHome);
+      notifyListeners();
+      return true;
+    }
+    final shown = place;
+    home = p;
+    // 현재 위치가 내 집과 같은 동이면 한 줄만 둔다.
+    places = [p, ...places.where((x) => x != p && !_sameDong(x, p))];
+    // 첫 화면은 바꾸지 않는다. 보던 현재 위치 줄이 합쳐졌으면 같은 동인 내 집 줄을 가리킨다.
+    final i = shown == null ? -1 : places.indexOf(shown);
+    selected = i < 0 ? 0 : i;
+    await _savePlaces();
+    await _prefs.setInt(_kSelected, selected);
+    await _prefs.setString(_kHome, jsonEncode(p.toJson()));
+    notifyListeners();
+    return true;
+  }
+
+  static bool _sameDong(Place a, Place b) => a.code != null && a.code == b.code;
+
   Future<void> removePlace(int i) async {
     if (places.length <= 1) return;
+    if (places[i] == home) {
+      home = null;
+      await _prefs.remove(_kHome);
+    }
     final wasSelected = i == selected;
     places = [...places]..removeAt(i);
-    if (selected >= places.length || wasSelected) selected = 0;
+    if (wasSelected) {
+      selected = 0;
+    } else if (i < selected) {
+      selected--; // 앞쪽을 지우면 별표한 동네가 한 칸 당겨진다.
+    }
     await _savePlaces();
     await _prefs.setInt(_kSelected, selected);
     notifyListeners();
@@ -180,25 +229,48 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setMorningAlert(bool on, [int? minutes]) async {
+  /// 켤 때 알림 권한을 묻는다. 거절하면 바꾸지 않고 false.
+  Future<bool> setMorningAlert(bool on, [int? minutes]) async {
+    if (on && !await Alerts.requestPermission()) return false;
     morningAlert = on;
     if (minutes != null) morningAlertMinutes = minutes;
     await _prefs.setBool(_kMorning, on);
     await _prefs.setInt(_kMorningAt, morningAlertMinutes);
     notifyListeners();
+    await Alerts.morning(on ? morningAlertMinutes : null);
+    return true;
   }
 
-  Future<void> setRainAlert(bool on) async {
+  /// 켤 때 알림 권한을 묻는다. 거절하면 바꾸지 않고 false.
+  Future<bool> setRainAlert(bool on) async {
+    if (on && !await Alerts.requestPermission()) return false;
     rainAlert = on;
     await _prefs.setBool(_kRainAlert, on);
     notifyListeners();
+    if (on) {
+      if (conditions != null) await _scheduleRain(conditions!);
+    } else {
+      await Alerts.rain(null, '');
+    }
+    return true;
+  }
+
+  /// 3시간 안 비 소식이면 한 시간 전 알림을 예약한다. 같은 비 소식은 한 번만(새로고침마다 다시 울리지 않게).
+  Future<void> _scheduleRain(DayConditions c) async {
+    final at = upcomingRain(c, DateTime.now());
+    if (at == null) return;
+    final key = '${c.placeName} ${at.toIso8601String()}';
+    if (_prefs.getString(_kRainNotified) == key) return;
+    await _prefs.setString(_kRainNotified, key);
+    await Alerts.rain(at, c.placeName);
   }
 
   /// 위치정보 동의·거부를 기록한다. 거부(철회)하면 저장해 둔 현재 위치를 지운다.
   /// 현재 위치 말고 남는 동네가 없으면 지우지 않고 false.
   Future<bool> setLocationConsent(bool on) async {
     var reload = false;
-    if (!on) {
+    // 온보딩에서 거절하면 지울 현재 위치가 없다. 거절만 기록한다.
+    if (!on && places.any((p) => p.isCurrent)) {
       final rest = places.where((p) => !p.isCurrent).toList();
       if (rest.isEmpty) return false;
       final cur = place;
@@ -234,10 +306,13 @@ class AppState extends ChangeNotifier {
       if (r is LocationOk) {
         // 동네가 바뀌었을 수 있으니 이전 현재 위치 값은 버린다(같은 '현재 위치' 키를 쓴다).
         _cache.removeWhere((p, _) => p.isCurrent);
-        places = [r.place, ...places.where((p) => !p.isCurrent)];
-        selected = 0;
+        // 내 집은 늘 맨 위, 현재 위치는 그다음. 지금 내 집 동에 있으면 현재 위치 줄은 따로 두지 않는다.
+        final h = places.contains(home) ? home : null;
+        final atHome = h != null && _sameDong(r.place, h);
+        places = [?h, if (!atHome) r.place, ...places.where((p) => !p.isCurrent && p != h)];
+        selected = atHome ? 0 : places.indexOf(r.place);
         await _savePlaces();
-        await _prefs.setInt(_kSelected, 0);
+        await _prefs.setInt(_kSelected, selected);
         notifyListeners();
         await refresh();
       }

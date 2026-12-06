@@ -38,6 +38,9 @@ void main() {
     expect(s.toJson().keys, unorderedEquals(['p_nx', 'p_ny', 'p_area']));
     expect(jsonEncode(s.toJson()), isNot(contains('천호')));
     expect(spotFor(presetPlaces['서울']!.first), isNull, reason: '프리셋 동네는 기존 방식');
+    final picked = Place('천호1동', cheonho.lat, cheonho.lon, code: cheonho.code, area: cheonho.area);
+    expect(spotFor(picked)?.areaNo, '1174000000', reason: '직접 고른 동도 동 단위로');
+    expect(regionNameFor(picked), '강동구', reason: '서버 함수가 없으면 가까운 프리셋으로');
   });
 
   test('처음엔 pending → 다시 물어서 받는다', () async {
