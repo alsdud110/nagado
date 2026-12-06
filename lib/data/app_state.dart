@@ -145,13 +145,16 @@ class AppState extends ChangeNotifier {
   /// 선택한 곳 말고 나머지 동네도 목록 점수용으로 받아 둔다. 실패해도 조용히 넘어간다.
   Future<void> _loadOthers(Place except) async {
     for (final p in [...places]) {
-      if (p == except) continue;
-      try {
-        _cache[p] = await _source.load(p);
-        notifyListeners();
-      } catch (e) {
-        debugPrint('background load failed: $e');
-      }
+      if (p != except) await _loadQuietly(p);
+    }
+  }
+
+  Future<void> _loadQuietly(Place p) async {
+    try {
+      _cache[p] = await _source.load(p);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('background load failed: $e');
     }
   }
 
@@ -169,6 +172,8 @@ class AppState extends ChangeNotifier {
     places = [...places, p];
     await _savePlaces();
     notifyListeners();
+    // 목록에 바로 점수가 보이게 새 동네 날씨를 받아 둔다(안 그러면 다음 새로고침까지 '불러오는 중').
+    unawaited(_loadQuietly(p));
     return true;
   }
 

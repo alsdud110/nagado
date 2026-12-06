@@ -22,6 +22,8 @@ abstract final class AdConfig {
   static String? get bannerUnitId {
     // 위젯 테스트에는 광고 SDK가 없다.
     if (kIsWeb || Platform.environment.containsKey('FLUTTER_TEST')) return null;
+    // 스토어 스크린샷 촬영용(--dart-define=NO_ADS=true): 테스트 광고가 찍히지 않게.
+    if (const bool.fromEnvironment('NO_ADS')) return null;
     final (real, test) = switch (defaultTargetPlatform) {
       TargetPlatform.android => (bannerAndroid, _testAndroid),
       TargetPlatform.iOS => (bannerIos, _testIos),
