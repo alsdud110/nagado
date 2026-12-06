@@ -13,14 +13,22 @@ class Penalty {
 
 /// 점수 구간.
 enum Grade {
-  great('나가자!'),
-  good('괜찮아요'),
-  meh('애매해요'),
-  stay('웬만하면 집'),
-  home('오늘은 집');
+  great('나가자!', ['나가자!', '지금 나가기 좋아요', '오래 걸어도 괜찮아요', '산책하기 좋아요', '감점이 거의 없어요', '밖에서 놀기 좋아요']),
+  good('괜찮아요', ['괜찮아요', '나가도 돼요', '무난한 날이에요', '걸을 만해요', '조금만 신경 쓰면 돼요', '볼일 보기 괜찮아요']),
+  meh('애매해요', ['애매해요', '짧게는 괜찮아요', '꼭 필요할 때만 나가요', '시간을 골라서 나가요', '준비물 챙기면 괜찮아요', '한 시간 안쪽으로 다녀와요']),
+  stay('웬만하면 집', ['웬만하면 집', '미룰 수 있으면 미뤄요', '오늘은 나가기 힘들어요', '나가면 고생해요', '급한 일만 다녀와요']),
+  home('오늘은 집', ['오늘은 집', '집에 있는 게 나아요', '나갈 날이 아니에요', '오늘은 집에서 쉬어요', '내일 다시 확인해 봐요']);
 
-  const Grade(this.label);
+  const Grade(this.label, this.phrases);
+
+  /// 목록처럼 좁은 곳에 쓰는 짧은 이름.
   final String label;
+
+  /// 점수 옆에 보여 줄 문구 후보. 첫 번째는 [label] 과 같다.
+  final List<String> phrases;
+
+  /// 점수와 날짜로 문구 하나를 고른다. 같은 날 같은 점수면 늘 같은 문구라 화면을 다시 그려도 바뀌지 않는다.
+  String phrase(int score, DateTime day) => phrases[(score + day.day) % phrases.length];
 
   static Grade of(int score) => score >= 80
       ? great
@@ -163,18 +171,20 @@ class OutingScore {
   static String headline(DayConditions c, int i, ScoreResult r) {
     final soon = rainSoon(c, i);
     if (soon != null) return '$soon시간 뒤 비가 와요. 짧게만 다녀오세요';
-    if (r.score >= 85) return '딱 좋은 날씨예요. 지금 나가세요!';
+    if (r.score >= 85) return '날씨가 좋아요. 지금 나가세요';
     if (r.penalties.isEmpty) return '무난한 날씨예요';
+    // 막연한 '꽤·너무' 대신 그 시간의 실제 값을 말한다.
+    final h = c.hours[i];
     return switch (r.penalties.first.reason) {
-      Reason.rain => '지금 비가 와요. 우산 없인 무리예요',
-      Reason.pop => '비 올 수도 있어요. 작은 우산 챙겨요',
-      Reason.cold => '꽤 추워요. 두꺼운 겉옷 필수',
-      Reason.hot => '너무 더워요. 그늘로만 다니세요',
-      Reason.dust => '공기가 안 좋아요. 마스크 꼭 쓰세요',
-      Reason.wind => '바람이 세요. 체감온도가 더 낮아요',
-      Reason.uv => '햇빛이 강해요. 선크림 바르고 나가요',
-      Reason.pollen => '꽃가루가 많아요. 비염 있으면 조심',
-      Reason.humid => '후덥지근해요. 물 챙기세요',
+      Reason.rain => '지금 비가 와요. 우산 없이는 못 나가요',
+      Reason.pop => '강수확률 ${h.pop}%예요. 작은 우산을 챙기세요',
+      Reason.cold => '체감 ${r.feelsLike}℃예요. 두꺼운 겉옷을 입으세요',
+      Reason.hot => '${h.temp.round()}℃예요. 그늘로 다니세요',
+      Reason.dust => '미세먼지가 ${dustGradeLabels[r.dustGrade ?? 2]} 단계예요. KF94 마스크를 쓰세요',
+      Reason.wind => '바람이 ${h.wind.round()}m/s예요. 체감온도는 더 낮아요',
+      Reason.uv => '자외선이 ${uvLevelLabels[uvLevel(h.uv)]} 단계예요. 선크림을 바르세요',
+      Reason.pollen => '꽃가루가 ${c.pollen.label} 단계예요. 비염이 있으면 마스크를 쓰세요',
+      Reason.humid => '습도가 ${h.humidity}%예요. 물을 챙기세요',
     };
   }
 
@@ -187,7 +197,8 @@ class OutingScore {
       if (uvLevel(h.uv) >= 2) const Tip('선크림'),
       if (r.feelsLike < 8) const Tip('목도리'),
       if (h.temp >= 30) const Tip('물'),
-      if (c.pollen == PollenLevel.high || c.pollen == PollenLevel.veryHigh) const Tip('꽃가루 주의'),
+      // 미세먼지로 KF94 마스크가 이미 있으면 하나로 충분하다.
+      if ((c.pollen == PollenLevel.high || c.pollen == PollenLevel.veryHigh) && (r.dustGrade ?? 0) < 2) const Tip('마스크'),
     ];
   }
 }

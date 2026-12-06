@@ -5,9 +5,12 @@ import '../data/location.dart';
 import '../data/models.dart';
 import '../data/score.dart';
 import '../theme/tokens.dart';
+import '../ui/ad_banner.dart';
+import '../ui/korean.dart';
 import '../ui/motion.dart';
 import '../ui/text_anim.dart';
 import '../ui/widgets.dart';
+import 'place_picker.dart';
 
 /// 메인: 색 면 한 장 위에 거대한 점수 하나.
 class TodayScreen extends StatelessWidget {
@@ -25,16 +28,12 @@ class TodayScreen extends StatelessWidget {
       );
     }
     final r = OutingScore.at(c, c.nowIndex, app.sensitivity);
-    final (bg, fg) = AppColors.grade(r.grade);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 600),
-      curve: Curves.easeOut,
-      color: bg,
-      child: SafeArea(
-        bottom: false,
-        // 새로고침은 상단 버튼(일정 속도로 도는 LinearSpinner)으로만 한다.
-        child: _Body(key: ValueKey('${c.placeName}-${c.fetchedAt.millisecondsSinceEpoch}-${app.sensitivity.toJson()}'), c: c, r: r, fg: fg),
-      ),
+    // 배경은 기본 종이색 그대로. 등급색은 글자·미터 강조에만 쓴다(사용자 결정, 2026-12-04).
+    final (_, fg) = AppColors.grade(r.grade);
+    return SafeArea(
+      bottom: false,
+      // 새로고침은 상단 버튼(일정 속도로 도는 LinearSpinner)으로만 한다.
+      child: _Body(key: ValueKey('${c.placeName}-${c.fetchedAt.millisecondsSinceEpoch}-${app.sensitivity.toJson()}'), c: c, r: r, fg: fg),
     );
   }
 }
@@ -64,7 +63,7 @@ class _Body extends StatelessWidget {
         const SizedBox(height: AppSpace.md),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => _showBreakdown(context, c, c.nowIndex, r),
+          onTap: () => _showBreakdown(context, c, c.nowIndex, app.sensitivity),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             CountUpText(value: r.score, style: AppText.display),
             const SizedBox(width: AppSpace.md),
@@ -72,7 +71,7 @@ class _Body extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: AppSpace.lg),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  BlurInText(r.grade.label, delay: const Duration(milliseconds: 600), style: AppText.headline.copyWith(color: fg, fontSize: 22)),
+                  BlurInText(keepWords(r.grade.phrase(r.score, c.fetchedAt)), delay: const Duration(milliseconds: 600), style: AppText.headline.copyWith(color: fg, fontSize: 22)),
                   Text('/ 100', style: AppText.caption.copyWith(fontFamily: AppText.numberFamily, fontSize: 13, color: AppColors.inkSoft)),
                 ]),
               ),
@@ -103,29 +102,46 @@ class _Body extends StatelessWidget {
           label: MaskReveal('오늘 시간대별', style: AppText.label),
           trailing: PopText(
             delay: const Duration(milliseconds: 1100),
-            child: Text('${best.startHour}–${best.endHour}시  ${best.average}',
+            child: Text('${best.startHour}~${best.endHour}시 ${best.average}',
                 style: AppText.label.copyWith(fontFamily: AppText.numberFamily, color: AppColors.ink, fontSize: 14)),
           ),
         ),
         const SizedBox(height: AppSpace.sm),
         Text('${best.startHour}~${best.endHour}시가 제일 좋아요', style: AppText.headline),
         const SizedBox(height: AppSpace.lg),
-        HourlyBars(
+        HourlyChart(
           hours: [for (final h in c.hours) h.hour],
           scores: scores,
           nowIndex: c.nowIndex,
           bestFrom: bestFrom < 0 ? null : bestFrom,
-          onTap: (i) => _showBreakdown(context, c, i, OutingScore.at(c, i, app.sensitivity)),
+          onTap: (i) => _showBreakdown(context, c, i, app.sensitivity),
         ),
         const SizedBox(height: AppSpace.sm),
-        Text('막대를 누르면 그 시간의 감점 내역을 볼 수 있어요', style: AppText.caption),
+        Text(keepWords('그래프를 누르면 그 시간의 감점 내역을 볼 수 있어요'), style: AppText.caption),
         const SizedBox(height: AppSpace.xxxl),
         SectionHead(
-          label: MaskReveal('지금 상태', style: AppText.label),
+          label: Row(mainAxisSize: MainAxisSize.min, children: [
+            const LiveDot(),
+            const SizedBox(width: 4),
+            MaskReveal('지금 상태', style: AppText.label),
+          ]),
           trailing: Text(_sunsetText(c), style: AppText.label.copyWith(color: AppColors.ink)),
         ),
         const SizedBox(height: AppSpace.sm),
         _Factors(c: c, r: r),
+        const SizedBox(height: AppSpace.sm),
+        // 점 범례: 초록 = 지금 값(실시간), 검정 = 점수를 깎는 항목.
+        Row(children: [
+          const LiveDot(size: 6),
+          const SizedBox(width: 2),
+          Text('지금 값', style: AppText.caption),
+          const SizedBox(width: AppSpace.lg),
+          Container(width: 6, height: 6, decoration: const BoxDecoration(color: AppColors.ink, shape: BoxShape.circle)),
+          const SizedBox(width: AppSpace.sm),
+          Text('점수를 깎는 항목', style: AppText.caption),
+        ]),
+        // 광고는 끝까지 내려 본 사람에게만. 점수·그래프 곁에는 두지 않는다(잘못 누르기 쉬움).
+        const AdBanner(),
         const SizedBox(height: AppSpace.xl),
         Text('출처: 기상청 · 에어코리아 · 한국천문연구원', style: AppText.caption),
       ],
@@ -135,7 +151,7 @@ class _Body extends StatelessWidget {
   static String _sunsetText(DayConditions c) {
     final left = c.sunsetMinutes - c.now.hour * 60;
     if (left <= 0) return '해가 졌어요';
-    return '해 지기까지 ${left ~/ 60}시간 ${left % 60}분';
+    return '해 지기까지 ${[if (left >= 60) '${left ~/ 60}시간', if (left % 60 > 0) '${left % 60}분'].join(' ')}';
   }
 }
 
@@ -164,7 +180,7 @@ class _TopBar extends StatelessWidget {
       const Spacer(),
       if (c.isSample)
         PressScale(
-          onTap: () => showAppToast(context, '실제 API 연결 전 예시 날씨예요'),
+          onTap: () => showAppToast(context, '서버에 연결하지 않아서 예시 날씨를 보여 줘요'),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(border: Border.all(color: AppColors.inkSoft), borderRadius: BorderRadius.circular(4)),
@@ -184,9 +200,9 @@ class _TopBar extends StatelessWidget {
                   if (r is! LocationOk) await app.refresh();
                   if (!context.mounted) return;
                   if (r is LocationFail) {
-                    showAppSnack(context, '위치를 못 찾아서 이전 동네로 업데이트했어요');
+                    showAppSnack(context, '위치를 못 찾아서 이전 동네 날씨를 새로 받았어요');
                   } else {
-                    showAppToast(context, '방금 업데이트했어요');
+                    showAppToast(context, '날씨를 새로 받았어요');
                   }
                 },
                 icon: const Icon(Icons.refresh_rounded, color: AppColors.ink),
@@ -216,10 +232,24 @@ class _TopBar extends StatelessWidget {
                     ]),
                   ),
                 ),
+              PressScale(
+                onTap: () => Navigator.of(ctx).pop(-1),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Text('+ 다른 동네', style: AppText.body.copyWith(color: AppColors.inkSoft, fontWeight: FontWeight.w700, fontSize: 16)),
+                ),
+              ),
             ]),
           ],
         ));
-    if (i != null) await app.selectPlace(i);
+    if (i == -1 && context.mounted) {
+      final p = await pickPlace(context, exclude: app.places);
+      if (p == null) return;
+      await app.addPlace(p);
+      await app.selectPlace(app.places.indexOf(p));
+    } else if (i != null) {
+      await app.selectPlace(i);
+    }
   }
 }
 
@@ -249,7 +279,11 @@ class _Factors extends StatelessWidget {
           child: Row(children: [
             Text(k, style: AppText.body.copyWith(color: AppColors.inkSoft)),
             const Spacer(),
-            if (bad) ...[
+            // 기온은 지금 값이라 늘 초록 실시간 점. 나머지는 감점 요인일 때 검은 점.
+            if (k == '기온') ...[
+              const LiveDot(size: 6),
+              const SizedBox(width: 2),
+            ] else if (bad) ...[
               Container(width: 6, height: 6, decoration: const BoxDecoration(color: AppColors.ink, shape: BoxShape.circle)),
               const SizedBox(width: AppSpace.sm),
             ],
@@ -260,46 +294,90 @@ class _Factors extends StatelessWidget {
   }
 }
 
-void _showBreakdown(BuildContext context, DayConditions c, int i, ScoreResult r) {
-  final (_, fg) = AppColors.grade(r.grade);
-  const names = {
+void _showBreakdown(BuildContext context, DayConditions c, int i, Sensitivity sensitivity) =>
+    showAppPopup<void>(context, (ctx) => _Breakdown(c: c, start: i, sensitivity: sensitivity));
+
+/// 한 시간의 점수와 감점 내역. 가운데 시간 양옆 화살표로 앞뒤 시간을 넘겨 본다.
+class _Breakdown extends StatefulWidget {
+  const _Breakdown({required this.c, required this.start, required this.sensitivity});
+  final DayConditions c;
+  final int start;
+  final Sensitivity sensitivity;
+
+  @override
+  State<_Breakdown> createState() => _BreakdownState();
+}
+
+class _BreakdownState extends State<_Breakdown> {
+  late int i = widget.start;
+
+  static const _names = {
     Reason.rain: '비·눈', Reason.pop: '강수확률', Reason.cold: '추위', Reason.hot: '더위', Reason.dust: '미세먼지',
     Reason.wind: '바람', Reason.uv: '자외선', Reason.pollen: '꽃가루', Reason.humid: '습도',
   };
-  showAppPopup<void>(context, (ctx) => Padding(
-        padding: const EdgeInsets.all(AppSpace.xl),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(i == c.nowIndex ? '지금' : '${c.hours[i].hour}시', style: AppText.label),
-          const SizedBox(height: AppSpace.sm),
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            CountUpText(value: r.score, style: AppText.display.copyWith(fontSize: 72, letterSpacing: -4), duration: const Duration(milliseconds: 600)),
-            const SizedBox(width: AppSpace.md),
-            Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(r.grade.label, style: AppText.headline.copyWith(color: fg))),
-          ]),
-          const SizedBox(height: AppSpace.lg),
-          Container(height: 1, color: AppColors.line),
-          if (r.penalties.isEmpty)
-            Padding(padding: const EdgeInsets.only(top: AppSpace.md), child: Text('감점 없이 만점이에요', style: AppText.body))
-          else
-            LineStagger(children: [
-              for (final p in r.penalties)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-                  child: Row(children: [
-                    Text(names[p.reason]!, style: AppText.body),
-                    const Spacer(),
-                    Text('−${p.points}', style: AppText.body.copyWith(fontFamily: AppText.numberFamily, fontWeight: FontWeight.w700)),
-                  ]),
-                ),
-            ]),
-          const SizedBox(height: AppSpace.lg),
-          SizedBox(
-            width: double.infinity,
-            child: TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text('닫기', style: AppText.label.copyWith(color: AppColors.ink))),
+
+  Widget _arrow(IconData icon, String label, int to) {
+    final ok = to >= 0 && to < widget.c.hours.length;
+    return IconButton(
+      tooltip: label,
+      onPressed: ok ? () => setState(() => i = to) : null,
+      icon: Icon(icon, color: ok ? AppColors.ink : AppColors.line),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.c;
+    final r = OutingScore.at(c, i, widget.sensitivity);
+    final (_, fg) = AppColors.grade(r.grade);
+    return Padding(
+      padding: const EdgeInsets.all(AppSpace.xl),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          _arrow(Icons.chevron_left_rounded, '이전 시간', i - 1),
+          Expanded(
+            child: Text(i == c.nowIndex ? '지금' : '${c.hours[i].hour}시',
+                textAlign: TextAlign.center, style: AppText.headline.copyWith(fontSize: 18)),
           ),
+          _arrow(Icons.chevron_right_rounded, '다음 시간', i + 1),
         ]),
-      ));
+        const SizedBox(height: AppSpace.sm),
+        // 시간이 바뀌면 숫자·내역을 새로 그린다(키로 애니메이션을 다시 재생).
+        KeyedSubtree(
+          key: ValueKey(i),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              CountUpText(value: r.score, style: AppText.display.copyWith(fontSize: 72, letterSpacing: -4), duration: const Duration(milliseconds: 600)),
+              const SizedBox(width: AppSpace.md),
+              Flexible(child: Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(keepWords(r.grade.phrase(r.score, c.fetchedAt)), style: AppText.headline.copyWith(color: fg)))),
+            ]),
+            const SizedBox(height: AppSpace.lg),
+            Container(height: 1, color: AppColors.line),
+            if (r.penalties.isEmpty)
+              Padding(padding: const EdgeInsets.only(top: AppSpace.md), child: Text('감점 없이 만점이에요', style: AppText.body))
+            else
+              LineStagger(children: [
+                for (final p in r.penalties)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+                    child: Row(children: [
+                      Text(_names[p.reason]!, style: AppText.body),
+                      const Spacer(),
+                      Text('−${p.points}', style: AppText.body.copyWith(fontFamily: AppText.numberFamily, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+              ]),
+          ]),
+        ),
+        const SizedBox(height: AppSpace.lg),
+        SizedBox(
+          width: double.infinity,
+          child: TextButton(onPressed: () => Navigator.of(context).pop(), child: Text('닫기', style: AppText.label.copyWith(color: AppColors.ink))),
+        ),
+      ]),
+    );
+  }
 }
 
 class _ErrorView extends StatelessWidget {

@@ -117,10 +117,10 @@ class Spot {
   Map<String, Object> toJson() => {'p_nx': nx, 'p_ny': ny, 'p_area': areaNo};
 }
 
-/// 동을 찾은 현재 위치만 [Spot]으로. 프리셋 동네·예전 형식의 현재 위치는 null.
+/// 동 코드가 있는 장소(현재 위치·직접 고른 동)만 [Spot]으로. 프리셋 동네·예전 형식의 현재 위치는 null.
 Spot? spotFor(Place place) {
   final code = place.code;
-  if (!place.isCurrent || code == null || !RegExp(r'^\d{10}$').hasMatch(code)) return null;
+  if (code == null || !RegExp(r'^\d{10}$').hasMatch(code)) return null;
   final (nx, ny) = place.grid;
   return Spot(nx, ny, '${code.substring(0, 5)}00000');
 }
@@ -129,9 +129,9 @@ Spot? spotFor(Place place) {
 /// 동을 찾기 전 버전에서 저장된 현재 위치('현재 위치', 코드 없음)는 가까운 동네 이름으로 보여 준다.
 String displayName(Place place) => place.isCurrent && place.code == null ? regionNameFor(place) : place.name;
 
-/// 장소 → 서버의 동네 이름. 현재 위치는 기기 안에서 가장 가까운 동네로 바꾼다(위치는 서버로 보내지 않는다).
+/// 장소 → 서버의 동네 이름. 현재 위치·고른 동은 기기 안에서 가장 가까운 동네로 바꾼다(위치는 서버로 보내지 않는다).
 String regionNameFor(Place place) {
-  if (!place.isCurrent) return place.name;
+  if (!place.isCurrent && place.code == null) return place.name;
   Place? best;
   var bestD = double.infinity;
   for (final group in presetPlaces.values) {

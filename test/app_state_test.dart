@@ -35,6 +35,12 @@ void main() {
     expect(s.locationConsent, isFalse);
   });
 
+  test('온보딩에서 거절하면 동네가 없어도 거절을 기록한다', () async {
+    final s = await AppState.load();
+    expect(await s.setLocationConsent(false), isTrue);
+    expect((await AppState.load()).locationConsent, isFalse, reason: '홈에서 다시 묻지 않게');
+  });
+
   test('현재 위치밖에 없으면 철회를 막는다', () async {
     final s = await AppState.load();
     await s.completeOnboarding(picked: [cur], sens: s.sensitivity);

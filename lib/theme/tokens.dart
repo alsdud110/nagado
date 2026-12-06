@@ -19,6 +19,9 @@ abstract final class AppColors {
   /// 색 면 위의 가는 선.
   static const rule = Color(0x2915191F);
 
+  /// 실시간 표시 점(LiveDot).
+  static const live = Color(0xFF1FA463);
+
   /// 점수 구간별 (면 색, 글자 강조색). 글자 강조색은 면 색 위에서 AA 대비를 만족하도록 어둡게 잡았다.
   static (Color bg, Color fg) grade(Grade g) => switch (g) {
         Grade.great => (const Color(0xFFBFE6CC), const Color(0xFF145C3A)),

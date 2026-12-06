@@ -92,6 +92,9 @@ class DongIndex {
 
   int get length => _rows.length;
 
+  /// 전체 행정동(동네 고르기용).
+  Iterable<Dong> get dongs => _rows.map((r) => r.dong);
+
   /// 위치가 들어 있는 행정동. 경계 바로 밖이면 3km 안에서 중심이 가장 가까운 동, 국외면 null.
   Dong? find(double lat, double lon) {
     final x = lon * _scale, y = lat * _scale;

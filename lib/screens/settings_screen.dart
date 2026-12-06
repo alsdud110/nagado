@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/app_state.dart';
 import '../data/sample_data.dart';
 import '../theme/tokens.dart';
+import '../ui/korean.dart';
 import '../ui/motion.dart';
 import '../ui/text_anim.dart';
 import '../ui/widgets.dart';
@@ -25,10 +27,10 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: AppSpace.xl),
           const _Section('더 민감한 항목'),
           _Group(children: [
-            _SwitchRow('미세먼지', '감점을 1.4배로', s.dust, (v) => app.setSensitivity(s.copyWith(dust: v))),
-            _SwitchRow('더위', '감점을 1.4배로', s.heat, (v) => app.setSensitivity(s.copyWith(heat: v))),
-            _SwitchRow('추위', '감점을 1.4배로', s.cold, (v) => app.setSensitivity(s.copyWith(cold: v))),
-            _SwitchRow('꽃가루', '감점을 1.4배로', s.pollen, (v) => app.setSensitivity(s.copyWith(pollen: v))),
+            _SwitchRow('미세먼지', '감점을 1.4배로 계산해요', s.dust, (v) => app.setSensitivity(s.copyWith(dust: v))),
+            _SwitchRow('더위', '감점을 1.4배로 계산해요', s.heat, (v) => app.setSensitivity(s.copyWith(heat: v))),
+            _SwitchRow('추위', '감점을 1.4배로 계산해요', s.cold, (v) => app.setSensitivity(s.copyWith(cold: v))),
+            _SwitchRow('꽃가루', '감점을 1.4배로 계산해요', s.pollen, (v) => app.setSensitivity(s.copyWith(pollen: v))),
           ]),
           const SizedBox(height: AppSpace.xl),
           const _Section('위치'),
@@ -36,7 +38,7 @@ class SettingsScreen extends StatelessWidget {
             _SwitchRow(
               '현재 위치 사용',
               app.locationConsent == true && app.locationConsentAt != null
-                  ? '${_ymd(app.locationConsentAt!)} 동의 · 열 때마다 동네를 찾아요'
+                  ? '${_ymd(app.locationConsentAt!)} 동의 · 앱을 열 때마다 동네를 찾아요'
                   : '꺼져 있어요 · 동네를 직접 골라 써요',
               app.locationConsent == true,
               (v) async {
@@ -54,24 +56,29 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: AppSpace.xl),
           const _Section('알림'),
           _Group(children: [
-            _SwitchRow('아침 점수 알림', '매일 ${_hhmm(app.morningAlertMinutes)}', app.morningAlert, (v) => app.setMorningAlert(v)),
+            _SwitchRow('아침 점수 알림', '매일 ${_hhmm(app.morningAlertMinutes)}', app.morningAlert, (v) async {
+              if (!await app.setMorningAlert(v) && context.mounted) showAppSnack(context, _noPermission);
+            }),
             _TapRow('알림 시간', _hhmm(app.morningAlertMinutes), () async {
               final t = await showTimePicker(
                 context: context,
                 initialTime: TimeOfDay(hour: app.morningAlertMinutes ~/ 60, minute: app.morningAlertMinutes % 60),
               );
               if (t != null) {
-                await app.setMorningAlert(true, t.hour * 60 + t.minute);
-                if (context.mounted) showAppToast(context, '매일 ${_hhmm(t.hour * 60 + t.minute)}에 알려 줄게요');
+                final ok = await app.setMorningAlert(true, t.hour * 60 + t.minute);
+                if (context.mounted) showAppToast(context, ok ? '매일 ${_hhmm(t.hour * 60 + t.minute)}에 알려 줄게요' : _noPermission);
               }
             }),
-            _SwitchRow('비 오기 전 알림', '3시간 안에 비 소식이 있으면', app.rainAlert, app.setRainAlert),
+            _SwitchRow('비 오기 전 알림', '3시간 안에 비가 오면 1시간 전에 알려요', app.rainAlert, (v) async {
+              if (!await app.setRainAlert(v) && context.mounted) showAppSnack(context, _noPermission);
+            }),
           ]),
           const SizedBox(height: AppSpace.xl),
           const _Section('정보'),
           _Group(children: [
             _TapRow('점수 계산 방법', '', () => _showFormula(context)),
             _TapRow('데이터 출처', '', () => _showSources(context)),
+            _TapRow('개인정보 처리방침', '', () => _openPrivacy(context)),
             if (!app.isLive) _TapRow('예시 날씨 바꾸기', app.scenario.label, () => _pickScenario(context)),
             _TapRow('처음 안내 다시 보기', '', () => app.resetOnboarding()),
           ]),
@@ -83,6 +90,21 @@ class SettingsScreen extends StatelessWidget {
   }
 
   static String _ymd(DateTime d) => '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
+
+  static final _privacyUrl = Uri.parse('https://alsdud110.github.io/nagado/privacy/');
+
+  /// 브라우저로 연다. 못 열면 주소를 알려 준다.
+  Future<void> _openPrivacy(BuildContext context) async {
+    var ok = false;
+    try {
+      ok = await launchUrl(_privacyUrl, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('open privacy failed: $e');
+    }
+    if (!ok && context.mounted) showAppSnack(context, '브라우저에서 alsdud110.github.io/nagado/privacy 를 열어 주세요');
+  }
+
+  static const _noPermission = '알림 권한이 꺼져 있어요. 휴대폰 설정에서 켜 주세요';
 
   static String _hhmm(int m) {
     final h = m ~/ 60, mm = m % 60;
@@ -97,19 +119,19 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: AppSpace.lg),
           LineStagger(children: [
             for (final (k, v) in const [
-              ('비·눈', '지금 오면 −50 · 강수확률 60%↑ −30, 30%↑ −12'),
-              ('기온', '15~24℃는 0점 · 추우면 체감온도 1℃당 −2 (최대 −50) · 더우면 1℃당 −5 (최대 −55)'),
+              ('비·눈', '지금 오면 −50 · 강수확률 60% 이상 −30, 30% 이상 −12'),
+              ('기온', '15~24℃는 0점 · 추우면 체감온도 1℃당 −2, 최대 −50 · 더우면 1℃당 −5, 최대 −55'),
               ('미세먼지', '미세·초미세 중 나쁜 쪽 · 보통 −5 · 나쁨 −25 · 매우나쁨 −45'),
-              ('바람', '9m/s↑ −15 · 14m/s↑ −30'),
+              ('바람', '9m/s 이상 −15 · 14m/s 이상 −30'),
               ('자외선', '높음 −5 · 매우높음 −10 · 위험 −15'),
               ('꽃가루', '높음 −10 · 매우높음 −18'),
-              ('습도', '25℃ 이상에서 85%↑면 −8'),
+              ('습도', '25℃ 이상에서 습도 85% 이상이면 −8'),
             ])
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 7),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   SizedBox(width: 72, child: Text(k, style: AppText.body.copyWith(fontWeight: FontWeight.w700))),
-                  Expanded(child: Text(v, style: AppText.body.copyWith(color: AppColors.inkSoft, fontSize: 14))),
+                  Expanded(child: Text(keepWords(v), style: AppText.body.copyWith(color: AppColors.inkSoft, fontSize: 14))),
                 ]),
               ),
           ]),
@@ -128,10 +150,10 @@ class SettingsScreen extends StatelessWidget {
               '한국천문연구원 출몰시각 정보',
               '행정동 경계: 통계청 SGIS(공공누리 1유형) 가공 vuski/admdongkor, CC BY 4.0',
             ])
-              Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('· $t', style: AppText.body.copyWith(fontSize: 14))),
+              Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(keepWords('· $t'), style: AppText.body.copyWith(fontSize: 14))),
           ]),
           const SizedBox(height: AppSpace.md),
-          Text('공공데이터포털(data.go.kr)을 통해 받아요. 예보라서 실제와 다를 수 있어요.', style: AppText.caption.copyWith(fontSize: 12.5)),
+          Text(keepWords('공공데이터포털(data.go.kr)을 통해 받아요. 예보라서 실제와 다를 수 있어요.'), style: AppText.caption.copyWith(fontSize: 12.5)),
           const SizedBox(height: AppSpace.lg),
           SizedBox(width: double.infinity, child: TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text('확인', style: AppText.label.copyWith(color: AppColors.ink)))),
         ]),
@@ -145,7 +167,7 @@ class SettingsScreen extends StatelessWidget {
           children: [
             MaskReveal('예시 날씨', style: AppText.headline),
             const SizedBox(height: 4),
-            Text('실제 API를 연결하기 전 화면 확인용이에요', style: AppText.caption.copyWith(fontSize: 13)),
+            Text(keepWords('서버에 연결하지 않았을 때 쓰는 예시예요'), style: AppText.caption.copyWith(fontSize: 13)),
             const SizedBox(height: AppSpace.md),
             LineStagger(children: [
               for (final sc in SampleScenario.values)
@@ -160,7 +182,7 @@ class SettingsScreen extends StatelessWidget {
         ));
     if (s != null) {
       await app.setScenario(s);
-      if (context.mounted) showAppSnack(context, '예시 날씨를 ‘${s.label}’로 바꿨어요');
+      if (context.mounted) showAppSnack(context, '예시 날씨를 "${s.label}" 상황으로 바꿨어요');
     }
   }
 }
@@ -206,7 +228,7 @@ class _SwitchRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
-              Text(sub, style: AppText.caption.copyWith(fontSize: 12.5)),
+              Text(keepWords(sub), style: AppText.caption.copyWith(fontSize: 12.5)),
             ]),
           ),
           Switch(value: value, onChanged: onChanged),

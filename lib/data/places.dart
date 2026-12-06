@@ -14,10 +14,10 @@ class Place {
   /// GPS로 잡은 '현재 위치'인지.
   final bool isCurrent;
 
-  /// 현재 위치의 행정동 코드 10자리.
+  /// 행정동 코드 10자리(현재 위치·직접 고른 동).
   final String? code;
 
-  /// 현재 위치의 시도·시군구(예: 서울특별시 강동구).
+  /// 그 동의 시도·시군구(예: 서울특별시 강동구).
   final String? area;
 
   /// 기상청 단기예보 격자 좌표.
@@ -42,10 +42,11 @@ class Place {
       );
 
   @override
-  bool operator ==(Object other) => other is Place && other.name == name && other.isCurrent == isCurrent;
+  // 동 이름은 전국에 겹친다(중앙동 등) → 코드까지 본다.
+  bool operator ==(Object other) => other is Place && other.name == name && other.isCurrent == isCurrent && other.code == code;
 
   @override
-  int get hashCode => Object.hash(name, isCurrent);
+  int get hashCode => Object.hash(name, isCurrent, code);
 }
 
 /// 고를 수 있는 지역(구청·시청 근처 좌표, 5km 격자 계산용이라 대략값이면 충분).

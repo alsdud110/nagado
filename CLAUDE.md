@@ -84,7 +84,7 @@ tool/  build_dong.js(행정동 경계 → assets/dong.json) · build_areas_sql.j
 
 ## 디자인·모션 규칙
 
-- 방향: 등급색 단색 배경 + 왼쪽 정렬 거대 숫자 + 스위스 그리드. 카드 대신 가는 구분선, 모서리 4~8, 그림자 없음.
+- 방향: 종이색 기본 배경(등급색 배경은 쓰지 않음 — 사용자 결정 2026-12-04, 등급색은 글자·미터 강조만) + 왼쪽 정렬 거대 숫자 + 스위스 그리드. 카드 대신 가는 구분선, 모서리 4~8, 그림자 없음.
 - 글꼴: 한글 문장 LINE Seed KR / 숫자 전용 Bricolage. **Bricolage 에는 한글이 없다** → 한글 텍스트에 쓰지 않는다.
 - 금지: 이모지 장식, 그라데이션, 글래스모피즘, 전부 가운데 정렬, 똑같은 카드 그리드.
 - 모션은 `ui/motion.dart` 것만 쓴다. 기본 SnackBar/showDialog/showModalBottomSheet/RefreshIndicator 쓰지 않는다.
@@ -101,7 +101,7 @@ tool/  build_dong.js(행정동 경계 → assets/dong.json) · build_areas_sql.j
 - 공공데이터 인증키는 Supabase Edge Function Secret `DATA_GO_KR_KEY` 에만 둔다. 코드·로그·응답·채팅에 절대 남기지 않는다(함수의 `mask()` 유지).
 - 앱에는 publishable 키만, 그것도 `--dart-define-from-file` 로 주입. 하드코딩 금지.
 - 위치는 **앱 안 동의를 받은 뒤에만** 가져온다(`screens/location_consent.dart`). 온보딩이 끝나고 홈에 처음 들어갈 때 팝업으로 묻는다. 바깥을 눌러 닫으면 기록하지 않고 다음에 다시 묻는다. 동의·거부와 그 시각은 prefs `location_consent`·`location_consent_at` 에 남긴다. 설정에서 철회하면 저장된 현재 위치를 지운다.
-- 동의했으면 앱을 열 때와 앱으로 돌아올 때마다(2분 간격 제한) 위치를 다시 잡아서, 지금 있는 동네를 맨 앞에 두고 첫 화면에 보여 준다(`AppState.locateAndShow`). 화면에는 '현재 위치' 대신 가장 가까운 동네 이름과 위치 아이콘이 보인다.
+- 동의했으면 앱을 열 때와 앱으로 돌아올 때마다(2분 간격 제한) 위치를 다시 잡아서, 지금 있는 동네를 맨 앞(오른쪽으로 밀어 고정한 '내 집'이 있으면 그 다음)에 두고 첫 화면에 보여 준다(`AppState.locateAndShow`). 화면에는 '현재 위치' 대신 가장 가까운 동네 이름과 위치 아이콘이 보인다.
 - 현재 위치는 **기기 안에서 행정동으로 바꾼다**(`data/dong.dart`, `assets/dong.json` — 전국 3,559개 행정동 경계, 약 1.7MB). 실제 좌표는 바로 버리고, 동 코드·이름·동 중심점만 저장한다. 정확한 위치가 필요해서 Android 는 `ACCESS_FINE_LOCATION` 권한을 쓰고, 정확도는 `LocationAccuracy.medium` 으로 요청한다.
   - 위치 잡기(`location.dart _position`): 1분 안의 마지막 위치가 있으면 바로 쓴다. 없으면 새로 잡는데, 제한 시간은 15초다. 실패하면 30분 안의 마지막 위치를 쓴다.
   - Android 는 `forceLocationManager: true` 로 잡는다. Google 경로는 '위치 정확도 켜기' 팝업을 띄우고, 팝업이 떠 있는 동안 제한 시간이 흘러 실패한다. 이 실패 때문에 다시 돌아와 다시 시도하는 무한 반복이 생겼다.
@@ -121,6 +121,10 @@ tool/  build_dong.js(행정동 경계 → assets/dong.json) · build_areas_sql.j
   - `flutter.onboarded=true`
   - `flutter.places=` 장소 목록 JSON 을 문자열로 한 번 더 감싼 값
 
+### 줄바꿈 점검 (iOS 시뮬레이터)
+- Flutter 는 한글을 글자 단위로 줄바꿈한다 → 문장 Text 에는 `keepWords()`(`ui/korean.dart`)를 씌운다. 짧은 이름표에는 쓰지 않는다(find.text 가 안 맞는다).
+- `integration_test/wrap_shots_test.dart` 가 화면마다 `SHOT:<이름>` 을 찍고 멈춘다. 로그를 보다가 그때 `xcrun simctl io <기기> screenshot` 으로 캡처한다.
+
 ### 에뮬레이터(Pixel_7_Pro_API_36)
 - `flutter emulators --launch Pixel_7_Pro_API_36` → `flutter run -d emulator-5554 --dart-define-from-file=config/supabase.json`
 - 처음 상태로 되돌리기: `adb shell pm clear com.nagado.app` (prefs·권한 초기화)
@@ -137,11 +141,16 @@ tool/  build_dong.js(행정동 경계 → assets/dong.json) · build_areas_sql.j
 
 ## 남은 일
 
-- [ ] 알림 실제 동작 (아침 알림·비 오기 전 알림 — 지금은 설정값만 저장)
+- [x] 알림(2026-12-04, 기기 안 예약 — 서버 푸시 아님, 사용자 결정): `data/alerts.dart`. 기본값 꺼짐, 켤 때 권한 요청.
+  - 아침: 정한 시각에 매일 '외출 점수를 확인해 보세요'(점수는 안 들어감 — 앱은 오늘 날씨만 받아 둔다).
+  - 비: 날씨를 받을 때 3시간 안 비 소식(PTY 또는 POP≥60)이면 1시간 전으로 예약. 같은 비 소식은 한 번만(prefs `rain_alert_for`). 앱을 안 열면 비 알림은 없다.
+  - `flutter_local_notifications` 는 22.3.3 고정: 23.x 는 compileSdk 37 필요(AGP 권장 36 초과). 시간대는 Asia/Seoul 고정.
+  - [ ] 실기기에서 실제로 울리는지 확인(시뮬레이터에서는 권한 팝업까지만 가능)
 - [ ] 홈 화면 위젯
-- [ ] 광주 자외선 areaNo 해결
+- [ ] 광주 자외선 areaNo 해결 — 경계 데이터상 광주·전남이 '전남광주통합특별시'(코드 12xxx)로 바뀌었다. 옛 코드(29·46) 대신 새 코드로 시도해 볼 것
 - [ ] 꽃가루 실데이터 확인 (3월 이후)
-- [ ] 출시 전 위치기반서비스 신고 여부 확인, 앱 아이콘·스토어 자료
+- [ ] 출시 전 위치기반서비스 신고 여부 확인, 스토어 자료
+- [x] 앱 아이콘·스플래시(2026-12-06, 시안 A '점수 하나'): 원본은 `tool/brand_art_test.dart` 가 앱 글꼴로 그린다 → `assets/brand/`(앱 번들엔 안 들어감). pubspec 의 flutter_launcher_icons·flutter_native_splash 설정으로 생성. 안드로이드 실기기 모양은 미확인
 - [x] 동 단위 날씨 서버 배포(2026-12-04): 0003·0004 실행, collect 재배포. 강릉(93,132,5115000000)으로 즉시 수집 성공(errors 없음), 실제 데이터 웹 빌드에서 '교2동' 확인.
 - [ ] 실기기에서 확인: 정확한 위치 권한 팝업, 안드로이드 12+ '대략적 위치'만 허용했을 때 동이 맞는지
 - [ ] 공공 API 일일 호출 한도: 사용자가 늘면 운영계정 신청(현재 위치 요청 한 곳당 1시간에 약 3~6번 호출)
