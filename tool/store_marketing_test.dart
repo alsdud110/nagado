@@ -1,6 +1,6 @@
 // 스토어 홍보 스크린샷: store/raw/ 의 앱 화면 캡처를 휴대폰 틀에 넣고 위에 문구를 얹는다.
 // 실행: flutter test tool/store_marketing_test.dart
-// 결과: store/ios/0N.png (1320×2868, App Store 6.9"), store/play/0N.png (1080×1920, Play 9:16)
+// 결과: store/ios/0N.png (1206×2622, App Store 'Dynamic Island 지원 iPhone' 칸), store/play/0N.png (1080×1920, Play 9:16)
 // 캡처 다시 찍기: integration_test/store_shots_test.dart (docs/STORE_RELEASE.md 참고).
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -106,7 +106,7 @@ Future<void> _loadFont(String family, List<String> files) async {
 void main() {
   testWidgets('스토어 홍보 스크린샷 만들기', (t) async {
     await t.runAsync(() => _loadFont('LINESeedKR', ['assets/fonts/LINESeedKR-Rg.ttf', 'assets/fonts/LINESeedKR-Bd.ttf']));
-    for (final (dir, size) in const [('store/ios', Size(1320, 2868)), ('store/play', Size(1080, 1920))]) {
+    for (final (dir, size) in const [('store/ios', Size(1206, 2622)), ('store/play', Size(1080, 1920))]) {
       Directory(dir).createSync(recursive: true);
       for (final (file, title, sub) in _slides) {
         final shot = (await t.runAsync(() async {
