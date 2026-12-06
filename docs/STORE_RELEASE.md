@@ -106,11 +106,20 @@
 - iOS `NSLocationWhenInUseUsageDescription`: 지금 있는 동을 찾아 그 날씨와 미세먼지를 보여 주려고 위치를 사용해요. 위치는 기기 안에서만 써요.
 - Android: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`(재부팅 뒤 알림 다시 예약), `INTERNET`
 
-### 스크린샷
+### 스크린샷·그래픽 (완료, `store/`)
 
-- iPhone 6.9"(1320×2868, iPhone 17 Pro Max 시뮬레이터) 필수, Play 휴대전화 최소 2장.
-- 추천 장면: 홈 점수, 시간대별 그래프와 감점 팝업, 동네 고르기, 설정의 점수 계산 방법.
-- 예시 데이터 배지가 보이지 않게 실제 데이터 빌드(`--dart-define-from-file=config/supabase.json`)로 찍는다.
+| 파일 | 용도 | 크기 |
+|---|---|---|
+| `store/ios/01~05.png` | App Store 6.9" iPhone 홍보 스크린샷(문구 + 폰 틀) | 1320×2868 |
+| `store/play/01~05.png` | Play 휴대전화 홍보 스크린샷 | 1080×1920 (9:16) |
+| `store/raw/01~05.png` | 위 두 가지의 원본 앱 화면 캡처 | 1320×2868 |
+| `store/play/play_feature.png` | Play 그래픽 이미지 | 1024×500 |
+| `store/play/play_icon.png` | Play 고해상도 아이콘 | 512×512 |
+
+- 순서: 홈 점수 → 감점 내역 팝업 → 동네 고르기(시도·시군구·동) → 내 동네와 내 집 → 점수 계산 방법.
+- 홍보 이미지 만들기: `flutter test tool/store_marketing_test.dart`(문구는 그 파일 `_slides`). 하루살이·월급파밍과 같은 구성(앱 이름, 형광펜 두 줄 문구, 설명, 폰 틀).
+- 원본 다시 찍기: `integration_test/store_shots_test.dart` → 결과를 `store/raw/` 에 넣는다(실제 데이터, `--dart-define=NO_ADS=true` 로 테스트 광고 끔, 상태 표시줄 9:41 고정은 `xcrun simctl status_bar <기기> override --time 9:41 ...`). 그래픽은 `flutter test tool/brand_art_test.dart`.
+- 저녁에 찍어서 '해가 졌어요'가 보인다. 낮에 다시 찍으면 그래프에 앞으로 남은 시간이 더 길게 나온다.
 
 ## 4. 위치기반서비스 신고 (결정 필요)
 

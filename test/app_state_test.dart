@@ -54,4 +54,14 @@ void main() {
     expect(displayName(cur), isNot('현재 위치'));
     expect(displayName(gangdong), gangdong.name);
   });
+
+  test('동네를 추가하면 그 동네 날씨를 바로 받아 둔다', () async {
+    final s = await AppState.load();
+    await s.completeOnboarding(picked: [gangdong], sens: s.sensitivity);
+    final mapo = presetPlaces['서울']!.firstWhere((p) => p.name == '마포구');
+    expect(await s.addPlace(mapo), isTrue);
+    // 예시 데이터는 0.7초 늦게 온다.
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(s.cached(mapo), isNotNull);
+  });
 }

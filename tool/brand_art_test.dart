@@ -80,6 +80,29 @@ class _SplashMark extends StatelessWidget {
       );
 }
 
+/// Play 그래픽 이미지(1024×500): 왼쪽에 이름과 한 줄 설명, 오른쪽에 아이콘과 같은 점수 마크.
+class _Feature extends StatelessWidget {
+  const _Feature();
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: AppColors.paper,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 72),
+          child: Row(children: [
+            const Expanded(
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('나가도 돼?', style: TextStyle(fontFamily: 'LINESeedKR', fontWeight: FontWeight.w700, fontSize: 84, height: 1.1, letterSpacing: -4, color: AppColors.ink)),
+                SizedBox(height: 20),
+                Text('날씨·미세먼지·자외선·꽃가루를\n외출 점수 하나로', style: TextStyle(fontFamily: 'LINESeedKR', fontWeight: FontWeight.w700, fontSize: 30, height: 1.45, color: AppColors.inkSoft)),
+              ]),
+            ),
+            const SizedBox(width: 368, height: 368, child: FittedBox(child: _Mark())),
+          ]),
+        ),
+      );
+}
+
 Future<void> _loadFont(String family, List<String> files) async {
   final loader = FontLoader(family);
   for (final f in files) {
@@ -127,6 +150,9 @@ void main() {
     // 안드로이드 12+ 스플래시: 1152 캔버스, 지름 768 원 안.
     await render(t, 'splash_android12.png', const Size(1152, 1152), fitted(1152, 0.6));
     await render(t, 'splash.png', const Size(1368, 520), const _SplashMark());
+    // Play 등록용: 그래픽 이미지와 512 아이콘.
+    await render(t, 'play_feature.png', const Size(1024, 500), const _Feature());
+    await render(t, 'play_icon.png', const Size(512, 512), const ColoredBox(color: AppColors.paper, child: FittedBox(child: _Mark())));
     expect(out.listSync().length, greaterThanOrEqualTo(5));
   });
 }
