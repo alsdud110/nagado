@@ -4,7 +4,7 @@
 공공데이터(data.go.kr) 6종을 Supabase 가 매시간 모아 두고, 앱은 Supabase 함수 하나만 읽는다.
 
 - 패키지: `com.nagado.app` / Flutter 3.47, Dart 3.13
-- 이 폴더는 독립 git 저장소가 아니다. 상위 `D:/20210701/vscode` 저장소 안에 있다.
+- 이 폴더는 독립 git 저장소다(루트 = `basic/nagado`). 상위 `D:/20210701/vscode` 에서는 통째로 추적 안 됨.
 
 ## 명령
 
@@ -31,6 +31,7 @@ supabase/
   migrations/0001_init.sql   테이블 + RLS + 동네 시드 + Vault 비밀값 + today_conditions()
   migrations/0002_cron.sql   pg_cron 매시 45분 collect 호출
   migrations/0003_spots.sql  현재 위치용: areas·spots·stations·sun_grid + spot_conditions() + Vault nagado_collect_url
+  migrations/0005_widget_rain.sql 두 함수의 시간별 응답에 pcp(강수량 mm) 추가 — 위젯용
   migrations/0004_areas.sql  시군구 256곳 + 격자 범위(자동 생성: node tool/build_areas_sql.js assets/dong.json ...)
   functions/collect/index.ts 수집 Edge Function (Deno). 본문 {} = 프리셋 전체, {spot:{nx,ny,area_no}} = 한 곳
 tool/  build_dong.js(행정동 경계 → assets/dong.json) · build_areas_sql.js(→ 0004_areas.sql)
@@ -87,6 +88,7 @@ tool/  build_dong.js(행정동 경계 → assets/dong.json) · build_areas_sql.j
 - 방향: 종이색 기본 배경(등급색 배경은 쓰지 않음 — 사용자 결정 2026-12-04, 등급색은 글자·미터 강조만) + 왼쪽 정렬 거대 숫자 + 스위스 그리드. 카드 대신 가는 구분선, 모서리 4~8, 그림자 없음.
 - 글꼴: 한글 문장 LINE Seed KR / 숫자 전용 Bricolage. **Bricolage 에는 한글이 없다** → 한글 텍스트에 쓰지 않는다.
 - 금지: 이모지 장식, 그라데이션, 글래스모피즘, 전부 가운데 정렬, 똑같은 카드 그리드.
+  - 예외: 홈 화면 위젯 '유리' 스타일만 어두운 반투명 허용(사용자 결정 2026-12-07). 앱 화면에는 쓰지 않는다.
 - 모션은 `ui/motion.dart` 것만 쓴다. 기본 SnackBar/showDialog/showModalBottomSheet/RefreshIndicator 쓰지 않는다.
   - 스낵바: 아래에서 올라온다(easeOut), 내려갈 때 easeIn. 행동 결과를 알릴 때 쓴다.
   - 토스트: 제자리에서 페이드. 가벼운 상태 알림에 쓴다.
@@ -146,7 +148,12 @@ tool/  build_dong.js(행정동 경계 → assets/dong.json) · build_areas_sql.j
   - 비: 날씨를 받을 때 3시간 안 비 소식(PTY 또는 POP≥60)이면 1시간 전으로 예약. 같은 비 소식은 한 번만(prefs `rain_alert_for`). 앱을 안 열면 비 알림은 없다.
   - `flutter_local_notifications` 는 22.3.3 고정: 23.x 는 compileSdk 37 필요(AGP 권장 36 초과). 시간대는 Asia/Seoul 고정.
   - [ ] 실기기에서 실제로 울리는지 확인(시뮬레이터에서는 권한 팝업까지만 가능)
-- [ ] 홈 화면 위젯
+- [x] 홈 화면 위젯(2026-12-07): 정사각형 2×2, 종이·유리 두 종류를 위젯 고르는 화면에서 고른다. 시안: https://claude.ai/artifact/5ibTawrpzT2Td9tFP7AjBV (1안 = 나쁜 것만, 비 → 꽃가루 → 자외선 → 기온·미세먼지)
+  - 내용 계산은 Dart(`data/widget_summary.dart`): 지금부터 오늘 끝까지 시간마다 미리 계산 → `home_widget_sync.dart` 가 `nagado_widget` 키로 저장. 위젯은 지금 시각 칸을 그린다. 목록 맨 앞 동네만.
+  - 날짜는 기기 기준(서버 fetchedAt 은 마지막 수집 시각이라 며칠 전일 수 있다).
+  - Android: `kotlin/.../NagadoWidgets.kt`, `res/layout/widget_paper|glass.xml`. 매시 정각 다시 그리기는 `HomeWidget.scheduleWidgetUpdates`(매니페스트에 HomeWidgetScheduledUpdateReceiver). 유리는 흐림 불가 → 어두운 55%. 에뮬레이터에서 확인함.
+  - iOS: `ios/NagadoWidget/NagadoWidget.swift` + README(Xcode 에서 Widget Extension 타깃·App Group 직접 추가 필요). **아직 빌드 안 해 봄.** 유리는 기본 홈 화면에서 배경이 안 비친다(iOS 26 투명 모드만).
+  - 강수량(mm)은 `0005_widget_rain.sql` 실행 후부터 나온다(그 전엔 숫자 없이 '지금 비').
 - [ ] 광주 자외선 areaNo 해결 — 경계 데이터상 광주·전남이 '전남광주통합특별시'(코드 12xxx)로 바뀌었다. 옛 코드(29·46) 대신 새 코드로 시도해 볼 것
 - [ ] 꽃가루 실데이터 확인 (3월 이후)
 - [ ] 출시 전 위치기반서비스 신고 여부 확인, 스토어 자료

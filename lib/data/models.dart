@@ -16,6 +16,7 @@ class HourPoint {
     required this.pm10,
     required this.pm25,
     required this.uv,
+    this.rainMm,
   });
 
   /// 0~23시.
@@ -44,6 +45,9 @@ class HourPoint {
 
   /// 자외선지수 — 생활기상지수.
   final int uv;
+
+  /// 1시간 강수량(mm) — 단기예보 PCP. 비가 없거나 값이 없으면 null(위젯 표시용).
+  final double? rainMm;
 }
 
 enum PollenLevel {

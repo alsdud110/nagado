@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'alerts.dart';
+import 'home_widget_sync.dart';
 import 'location.dart';
 import 'models.dart';
 import 'places.dart';
@@ -132,6 +133,7 @@ class AppState extends ChangeNotifier {
       _cache[p] = conditions!;
       unawaited(_loadOthers(p));
       if (rainAlert) unawaited(_scheduleRain(conditions!));
+      _syncWidget(p, conditions!);
     } catch (e, st) {
       // 사용자에게는 일반 문구만 보여주고, 상세는 로그로만 남긴다.
       debugPrint('conditions load failed: $e\n$st');
@@ -140,6 +142,11 @@ class AppState extends ChangeNotifier {
       loading = false;
       notifyListeners();
     }
+  }
+
+  /// 홈 화면 위젯은 목록 맨 앞 동네(내 집 또는 현재 위치)를 보여 준다.
+  void _syncWidget(Place p, DayConditions c) {
+    if (places.isNotEmpty && p == places.first) unawaited(HomeWidgetSync.push(p, c, sensitivity));
   }
 
   /// 선택한 곳 말고 나머지 동네도 목록 점수용으로 받아 둔다. 실패해도 조용히 넘어간다.
@@ -151,7 +158,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> _loadQuietly(Place p) async {
     try {
-      _cache[p] = await _source.load(p);
+      final c = _cache[p] = await _source.load(p);
+      _syncWidget(p, c);
       notifyListeners();
     } catch (e) {
       debugPrint('background load failed: $e');

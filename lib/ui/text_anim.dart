@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -136,6 +137,49 @@ class _TypewriterTextState extends State<TypewriterText> with SingleTickerProvid
         );
       },
     );
+  }
+}
+
+/// 타자기 문구를 [interval]마다 다른 것으로 바꿔 다시 친다. 순서는 랜덤이고, 바로 앞 문구는 다시 나오지 않는다.
+/// 첫 문구는 항상 [phrases]의 첫째다.
+class RotatingTypewriter extends StatefulWidget {
+  const RotatingTypewriter(this.phrases, {super.key, required this.style, this.interval = const Duration(seconds: 5)})
+      : assert(phrases.length > 0);
+  final List<String> phrases;
+  final TextStyle style;
+  final Duration interval;
+
+  @override
+  State<RotatingTypewriter> createState() => _RotatingTypewriterState();
+}
+
+class _RotatingTypewriterState extends State<RotatingTypewriter> {
+  final _rand = Random();
+  int _i = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.phrases.length > 1) {
+      _timer = Timer.periodic(widget.interval, (_) {
+        var next = _rand.nextInt(widget.phrases.length - 1);
+        if (next >= _i) next++; // 지금 문구는 건너뛴다.
+        setState(() => _i = next);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = widget.phrases[_i % widget.phrases.length]; // 목록이 바뀌어 짧아져도 안전하게.
+    return TypewriterText(text, key: ValueKey(text), style: widget.style);
   }
 }
 

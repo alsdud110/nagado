@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 정사각형 2×2, 종이 스타일. 다시 그리기는 앱이 매시 정각으로 예약한다(updatePeriodMillis 안 씀). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_paper_desc"
+    android:initialLayout="@layout/widget_paper"
+    android:previewLayout="@layout/widget_paper"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:resizeMode="none"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

@@ -50,14 +50,14 @@ void main() {
     await tap(on('강동구'), 600);
     await tap(on('마포구'), 600);
     await tap(on('시작하기'), 4000);
-    await waitFor(on('지금 나가도 돼?'));
+    await waitFor(on('/ 100'));
     await shot('1_home');
 
     await tap(on('/ 100'));
     await shot('2_breakdown');
     await tap(on('닫기'), 900);
 
-    await t.timedDrag(on('지금 나가도 돼?').first, const Offset(0, -700), const Duration(milliseconds: 600), warnIfMissed: false);
+    await t.timedDrag(on('/ 100').first, const Offset(0, -700), const Duration(milliseconds: 600), warnIfMissed: false);
     await idle(900);
     await shot('3_hourly');
 

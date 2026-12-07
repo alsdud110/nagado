@@ -46,6 +46,27 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
+        <!-- 홈 화면 정사각형 위젯 두 종류(종이·유리). 위젯 고르는 화면에 따로 뜬다. NagadoWidgets.kt -->
+        <receiver android:name=".PaperWidgetProvider" android:label="@string/widget_paper_label" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_paper_info" />
+        </receiver>
+        <receiver android:name=".GlassWidgetProvider" android:label="@string/widget_glass_label" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_glass_info" />
+        </receiver>
+        <!-- 위젯 매시 정각 다시 그리기 예약(home_widget scheduleWidgetUpdates). 재부팅 뒤에도 되살린다. -->
+        <receiver android:name="es.antonborri.home_widget.HomeWidgetScheduledUpdateReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

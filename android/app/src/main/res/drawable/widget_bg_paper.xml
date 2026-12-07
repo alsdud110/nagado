@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯 종이 스타일: 앱과 같은 종이색 판. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#F2EFE9" />
+    <corners android:radius="24dp" />
+</shape>

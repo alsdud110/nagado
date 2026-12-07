@@ -56,7 +56,7 @@ void main() {
     await tap(on('점수 보러 가기'), 3500);
 
     // 2) 홈: 지금 점수 → 감점 팝업, 화살표로 시간 넘기기
-    await waitFor(on('지금 나가도 돼?'));
+    await waitFor(on('/ 100'));
     await idle(2500);
     await tap(on('/ 100'), 1500);
     await tap(find.byTooltip('다음 시간').hitTestable());
@@ -65,7 +65,7 @@ void main() {
     await tap(on('닫기'), 900);
 
     // 3) 시간대별 그래프 누르기
-    await scroll(on('지금 나가도 돼?'), -420);
+    await scroll(on('/ 100'), -420);
     final chart = find.byType(HourlyChart).hitTestable();
     await waitFor(chart);
     await t.tapAt(t.getCenter(chart.first) + Offset(-t.getSize(chart.first).width * 0.3, 0));
