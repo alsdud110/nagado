@@ -1,0 +1,36 @@
+Hello App Review team,
+
+Thank you for the review. Here is the information you asked for. The same text is in the App Review Information > Notes field.
+
+1. Screen recording
+Attached: a recording on a physical iPhone running the latest iOS. It starts at app launch and shows onboarding, the location consent prompt, the home score and hourly forecast, adding and deleting a neighborhood, pinning "my home", and Settings (score formula, data sources, privacy policy).
+The app has no account registration or login, no user-generated content, and no paid content.
+
+2. Purpose and audience
+"나가도 돼?" (Can I go out?) is a free weather app for people in South Korea. It combines the weather forecast, fine dust (PM10/PM2.5), UV index and pollen risk into one 0-100 "going-out score" for the user's neighborhood. Users do not need to check four separate apps to decide whether to go out, carry an umbrella, or wear a mask. The app also recommends the best 2-hour window today and shows how the score was calculated.
+
+3. How to use the main features
+No login, account, or sample files are needed.
+- Launch the app and go through 3 onboarding pages, then tap "시작하기" (Start).
+- On the home screen, a popup asks for location consent. Allow it to see the current neighborhood, or decline and pick neighborhoods manually. All features work without location.
+- Home tab: the large number is the score. Tap it to see what lowered the score. Scroll down for the hourly forecast and the recommended time.
+- 동네 (Neighborhoods) tab: tap "+ 동네 추가" to add any of 3,559 neighborhoods in Korea. Swipe a row right to pin it as "my home", and swipe left to delete it.
+- 설정 (Settings) tab: sensitive items, daily reminder notifications, location consent, the score formula and data sources.
+
+4. External services
+- Public data from data.go.kr (Korea Meteorological Administration short-term forecast, living weather index and pollen index; Korea Environment Corporation AirKorea air quality; Korea Astronomy and Space Science Institute sunrise/sunset). Our server collects this data under the public data license.
+- Supabase: our backend database. It stores the collected weather data and the app reads it.
+- Google AdMob: banner ads.
+- Administrative district boundaries (Statistics Korea SGIS, CC BY 4.0) are bundled in the app. The device converts the location to a neighborhood offline and discards the coordinates.
+The app uses no authentication, payment, or AI services.
+
+5. Regional differences
+The app is distributed only in South Korea, and its data covers only South Korea. Features and content are the same for all users.
+
+6. Regulated industry / third-party material
+The app is not in a regulated industry. Weather and air quality data are Korean government open data that may be used commercially with attribution. The app shows the attribution in Settings > Data sources. The app does not send location coordinates to any server.
+
+7. In-App Purchase
+None. The app is free, and banner ads support it.
+
+Thank you.

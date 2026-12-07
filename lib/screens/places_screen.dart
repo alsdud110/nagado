@@ -31,7 +31,7 @@ class PlacesScreen extends StatelessWidget {
             children: [
               Text('내 동네', style: AppText.title),
               const SizedBox(height: 4),
-              Text(keepWords('오른쪽으로 밀면 내 집으로 고정하고, 왼쪽으로 밀면 지워요'), style: AppText.body.copyWith(color: AppColors.inkSoft)),
+              Text('${keepWords('오른쪽으로 밀면 내 집으로 고정하고,')}\n${keepWords('왼쪽으로 밀면 지워요')}', style: AppText.body.copyWith(color: AppColors.inkSoft)),
             ],
           ),
           const SizedBox(height: AppSpace.xl),
@@ -147,6 +147,8 @@ class _PlaceRowState extends State<_PlaceRow> {
                     Flexible(
                       child: Text(displayName(p), style: AppText.body.copyWith(fontWeight: FontWeight.w700, fontSize: 16)),
                     ),
+                    // 지금 있는 곳: 오늘 화면 기온 옆과 같은 실시간 점
+                    if (p.isCurrent) ...[const SizedBox(width: 8), const LiveDot(size: 6)],
                   ],
                 ),
                 Text([if (isHome) '내 집', if (p.isCurrent) '현재 위치', if (p.area != null) p.area!.split(' ').last, gradeLabel].join(' · '), style: AppText.caption.copyWith(fontSize: 12.5)),
