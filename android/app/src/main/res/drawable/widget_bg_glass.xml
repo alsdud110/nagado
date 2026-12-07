@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯 유리 스타일: 안드로이드 위젯은 뒤를 흐리게 할 수 없어서 어두운 반투명(55%) + 흰 테두리로 비슷하게. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#8C15191F" />
+    <stroke android:width="1dp" android:color="#33FFFFFF" />
+    <corners android:radius="24dp" />
+</shape>

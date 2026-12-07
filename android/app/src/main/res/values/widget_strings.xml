@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_paper_label">나가도 돼? · 종이</string>
+    <string name="widget_glass_label">나가도 돼? · 유리</string>
+    <string name="widget_paper_desc">외출 점수와 비·꽃가루·자외선, 앱과 같은 종이색</string>
+    <string name="widget_glass_desc">외출 점수와 비·꽃가루·자외선, 배경화면이 비치는 반투명</string>
+</resources>

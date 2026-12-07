@@ -38,6 +38,12 @@ class TodayScreen extends StatelessWidget {
   }
 }
 
+/// 점수 위 질문 문구. 5초마다 랜덤으로 바뀐다(첫 문구는 앱 이름).
+/// 하나하나가 점수가 실제로 보는 항목(비·미세먼지·추위·자외선)에 대한 질문이고, 앱 이름과 같은 반말·같은 길이로 맞춘다.
+/// 아주 추울 때(체감 0℃ 이하)는 '한 겹 더 입어?' 대신 '히트텍 입어?'.
+List<String> _questions(int feelsLike) =>
+    ['지금 나가도 돼?', '우산 들고 가?', '마스크 써야 돼?', feelsLike <= 0 ? '히트텍 입어?' : '한 겹 더 입어?', '선크림 발라?'];
+
 class _Body extends StatelessWidget {
   const _Body({super.key, required this.c, required this.r, required this.fg});
   final DayConditions c;
@@ -59,7 +65,7 @@ class _Body extends StatelessWidget {
       children: [
         _TopBar(c: c),
         const SizedBox(height: AppSpace.xxxl),
-        TypewriterText('지금 나가도 돼?', style: AppText.label.copyWith(fontSize: 15, color: AppColors.inkSoft)),
+        RotatingTypewriter(_questions(r.feelsLike), style: AppText.label.copyWith(fontSize: 15, color: AppColors.inkSoft)),
         const SizedBox(height: AppSpace.md),
         GestureDetector(
           behavior: HitTestBehavior.opaque,

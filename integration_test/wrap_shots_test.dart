@@ -67,9 +67,9 @@ void main() {
     await idle(900);
     await tap(on('강동구'));
     await tap(on('시작하기'), 4000);
-    await waitFor(on('지금 나가도 돼?'));
+    await waitFor(on('/ 100'));
     await shot('10_home_top');
-    await scroll(on('지금 나가도 돼?'), -500);
+    await scroll(on('/ 100'), -500);
     await shot('11_home_mid');
     await scroll(find.byType(HourlyChart).hitTestable(), -700);
     await shot('12_home_bottom');

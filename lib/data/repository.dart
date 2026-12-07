@@ -170,6 +170,7 @@ DayConditions parseConditions(Map<String, dynamic> j, {required String placeName
           pm10: pm10,
           pm25: pm25,
           uv: d(h['uv'])?.round() ?? 0,
+          rainMm: d(h['pcp']),
         ),
   ];
   if (hours.isEmpty) throw const RepositoryException('no hourly rows yet');
