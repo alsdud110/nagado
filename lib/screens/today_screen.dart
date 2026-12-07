@@ -233,6 +233,10 @@ class _TopBar extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
                     child: Row(children: [
+                      if (app.places[k] == app.home) ...[
+                        const Icon(Icons.home_rounded, size: 18, color: AppColors.ink, semanticLabel: '내 집'),
+                        const SizedBox(width: 6),
+                      ],
                       Expanded(child: Text(app.places[k].name, style: AppText.body.copyWith(fontWeight: FontWeight.w700, fontSize: 16))),
                       if (k == app.selected) const Icon(Icons.check_rounded, color: AppColors.ink),
                     ]),

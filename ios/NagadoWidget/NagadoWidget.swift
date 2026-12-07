@@ -143,9 +143,9 @@ extension Color {
 
 // MARK: - 화면
 
-private let koFont = "LINESeedKR-Bd"
-private let koFontRegular = "LINESeedKR-Rg"
-private let numFont = "Bricolage-Bold"
+private let koFont = "LINESeedSansKR-Bold"
+private let koFontRegular = "LINESeedSansKR-Regular"
+private let numFont = "BricolageGrotesque-Bold"
 
 struct NagadoWidgetView: View {
   let entry: NagadoEntry
@@ -189,6 +189,7 @@ struct NagadoWidgetView: View {
         Image(systemName: symbol).font(.system(size: 9, weight: .semibold)).foregroundStyle(tone)
       }
       lineText(l, tone: tone).font(.custom(l.b ? koFont : koFontRegular, size: 11)).lineLimit(1)
+        .minimumScaleFactor(0.8) // '지금 비 · 시간당 1mm 미만' 처럼 긴 줄은 잘리지 않게 조금 줄인다
     }
     .padding(.top, 2)
   }
@@ -211,15 +212,59 @@ struct NagadoWidgetView: View {
   }
 }
 
+// MARK: - 홈 화면 모드별 그리기
+
+/// 기본 모드는 그대로 그린다. 투명·틴트 모드(iOS 18+)에서는 시스템이 글자를 한 가지 색으로 바꾸고
+/// 배경을 지운다 → 내용을 원래 색 그대로 이미지로 그려 '풀 컬러'로 보여 준다.
+/// 종이는 종이색 판까지 그려 넣어 투명 모드에서도 종이로 남고, 유리는 판 없이 글자만 → 시스템 유리 위에 시안 색 글자.
+struct NagadoTile: View {
+  let entry: NagadoEntry
+  let style: WStyle
+  /// 투명·틴트 모드에서도 배경 판을 직접 그릴지(종이).
+  let keepsBackground: Bool
+
+  @Environment(\.widgetRenderingMode) private var mode
+  @Environment(\.displayScale) private var scale
+
+  private var content: some View {
+    NagadoWidgetView(entry: entry, style: style).padding(16)
+  }
+
+  var body: some View {
+    if #available(iOSApplicationExtension 18.0, *), mode != .fullColor {
+      GeometryReader { g in
+        if let image = snapshot(g.size) {
+          Image(uiImage: image).resizable().widgetAccentedRenderingMode(.fullColor)
+        }
+      }
+    } else {
+      content
+    }
+  }
+
+  @MainActor
+  private func snapshot(_ size: CGSize) -> UIImage? {
+    let view = content
+      .frame(width: size.width, height: size.height)
+      .background(keepsBackground ? style.background : .clear)
+      .environment(\.colorScheme, .light)
+    let r = ImageRenderer(content: view)
+    r.scale = scale
+    r.isOpaque = false
+    return r.uiImage
+  }
+}
+
 // MARK: - 위젯 두 종류
 
 struct NagadoPaperWidget: Widget {
   let kind = "NagadoPaperWidget"
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: NagadoProvider()) { entry in
-      NagadoWidgetView(entry: entry, style: .paper)
+      NagadoTile(entry: entry, style: .paper, keepsBackground: true)
         .containerBackground(WStyle.paper.background, for: .widget)
     }
+    .contentMarginsDisabled() // 여백은 NagadoTile 이 직접 준다(투명 모드 이미지가 가장자리까지 차게)
     .configurationDisplayName("나가도 돼? · 종이")
     .description("외출 점수와 비·꽃가루·자외선, 앱과 같은 종이색")
     .supportedFamilies([.systemSmall])
@@ -230,9 +275,10 @@ struct NagadoGlassWidget: Widget {
   let kind = "NagadoGlassWidget"
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: NagadoProvider()) { entry in
-      NagadoWidgetView(entry: entry, style: .glass)
+      NagadoTile(entry: entry, style: .glass, keepsBackground: false)
         .containerBackground(WStyle.glass.background, for: .widget)
     }
+    .contentMarginsDisabled()
     .configurationDisplayName("나가도 돼? · 유리")
     .description("외출 점수와 비·꽃가루·자외선, 어두운 반투명")
     .supportedFamilies([.systemSmall])

@@ -149,10 +149,19 @@ tool/  build_dong.js(행정동 경계 → assets/dong.json) · build_areas_sql.j
   - `flutter_local_notifications` 는 22.3.3 고정: 23.x 는 compileSdk 37 필요(AGP 권장 36 초과). 시간대는 Asia/Seoul 고정.
   - [ ] 실기기에서 실제로 울리는지 확인(시뮬레이터에서는 권한 팝업까지만 가능)
 - [x] 홈 화면 위젯(2026-12-07): 정사각형 2×2, 종이·유리 두 종류를 위젯 고르는 화면에서 고른다. 시안: https://claude.ai/artifact/5ibTawrpzT2Td9tFP7AjBV (1안 = 나쁜 것만, 비 → 꽃가루 → 자외선 → 기온·미세먼지)
-  - 내용 계산은 Dart(`data/widget_summary.dart`): 지금부터 오늘 끝까지 시간마다 미리 계산 → `home_widget_sync.dart` 가 `nagado_widget` 키로 저장. 위젯은 지금 시각 칸을 그린다. 목록 맨 앞 동네만.
+  - 내용 계산은 Dart(`data/widget_summary.dart`): 지금부터 오늘 끝까지 시간마다 미리 계산 → `home_widget_sync.dart` 가 `nagado_widget` 키로 저장. 위젯은 지금 시각 칸을 그린다.
+  - **위젯·홈 화면은 늘 지금 위치**(사용자 결정 2026-12-07). '내 집'은 목록·시트에서 알아보게 하는 표시(집 아이콘, 목록 맨 위)일 뿐 위젯을 바꾸지 않는다. 지금 위치를 모를 때(동의 안 함·위치 실패)만 내 집, 그것도 없으면 목록 맨 앞(`AppState._widgetTarget`, `_here`).
   - 날짜는 기기 기준(서버 fetchedAt 은 마지막 수집 시각이라 며칠 전일 수 있다).
   - Android: `kotlin/.../NagadoWidgets.kt`, `res/layout/widget_paper|glass.xml`. 매시 정각 다시 그리기는 `HomeWidget.scheduleWidgetUpdates`(매니페스트에 HomeWidgetScheduledUpdateReceiver). 유리는 흐림 불가 → 어두운 55%. 에뮬레이터에서 확인함.
-  - iOS: `ios/NagadoWidget/NagadoWidget.swift` + README(Xcode 에서 Widget Extension 타깃·App Group 직접 추가 필요). **아직 빌드 안 해 봄.** 유리는 기본 홈 화면에서 배경이 안 비친다(iOS 26 투명 모드만).
+  - iOS(2026-12-07 시뮬레이터 확인): `ios/NagadoWidget/NagadoWidget.swift`. 타깃·App Group·글꼴은 프로젝트에 들어 있다(설정 내용은 `ios/NagadoWidget/README.md`).
+    - 확인함: 앱을 열면 동 이름·점수·두 줄 표시, 현재 위치면 위치 화살표, 날짜가 지나면 '앱을 열면 / 오늘 점수를 받아 와요', 정각에 다음 칸으로 넘어감(10시 → 11시), 글꼴 적용.
+    - 글꼴 상수는 PostScript 이름(`LINESeedSansKR-Bold` 등). 긴 줄('지금 비 · 시간당 1mm 미만')은 `minimumScaleFactor(0.8)` 로 줄여 잘림 방지.
+    - 투명·틴트 홈 화면: 시스템이 글자를 한 색으로 바꾸므로 `NagadoTile` 이 내용을 이미지로 그려 풀 컬러로 보여 준다. 종이는 종이로 남고 유리는 시스템 유리 + 시안 색 글자(시안 'iPhone 진짜 흐림'과 같음).
+    - 한계: 기본 홈 화면에서는 유리가 배경화면을 비추지 못해 회색 판처럼 보인다(iOS 위젯 한계). 그대로 두기로 함(사용자 결정 2026-12-07, 단색으로 바꾸지 않음).
+    - 위치 변화 E2E(2026-12-07): `tool/widget_location_check.sh <시뮬레이터 UDID>` → `integration_test/widget_location_test.dart`. 강릉↔서울 이동, 내 집 고정·풀기, 동의 철회, 맨 앞 지우기 10단계에서 위젯 값이 지금 위치를 따라가는지 본다(10/10 통과). `SHOT_DIR=<폴더>` 를 주면 동네 화면을 캡처한다.
+      - 고친 것: 위젯이 '날씨를 새로 받을 때'만 바뀌어서 목록 변경·민감 항목 변경·**위치 동의 철회** 뒤에도 이전 값(철회 뒤엔 현재 동네 이름)이 남았다 → `AppState._syncWidgetNow()`. 단위 테스트 `app_state_test.dart` '홈 화면 위젯은 늘 지금 위치, 모르면 내 집'.
+      - 시뮬레이터 주의: 위치 권한은 설치된 앱에만 줄 수 있다(스크립트가 먼저 설치 후 허용). 스낵바 문구는 keepWords 문자 때문에 find.textContaining 으로 못 찾는다. 앱을 지우면 홈 화면 위젯도 사라진다.
+    - [ ] 실기기에서 App Group 서명 확인(첫 출시 빌드 때 Xcode 자동 서명이 App Group 을 App ID 에 붙이는지)
   - 강수량(mm)은 `0005_widget_rain.sql` 실행 후부터 나온다(그 전엔 숫자 없이 '지금 비').
 - [ ] 광주 자외선 areaNo 해결 — 경계 데이터상 광주·전남이 '전남광주통합특별시'(코드 12xxx)로 바뀌었다. 옛 코드(29·46) 대신 새 코드로 시도해 볼 것
 - [ ] 꽃가루 실데이터 확인 (3월 이후)

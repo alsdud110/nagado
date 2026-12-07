@@ -1,5 +1,10 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nagado/data/app_state.dart';
+import 'package:nagado/data/models.dart';
 import 'package:nagado/data/places.dart';
 import 'package:nagado/data/repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,5 +68,103 @@ void main() {
     // 예시 데이터는 0.7초 늦게 온다.
     await Future<void>.delayed(const Duration(seconds: 1));
     expect(s.cached(mapo), isNotNull);
+  });
+
+  group('홈 화면 위젯은 늘 지금 위치, 모르면 내 집', () {
+    // home_widget 채널로 저장되는 JSON 을 가로챈다.
+    final saved = <Map<String, dynamic>>[];
+    String? widgetPlace() => saved.isEmpty ? null : saved.last['place'] as String?;
+    bool? widgetCurrent() => saved.isEmpty ? null : saved.last['current'] as bool?;
+    final mapo = presetPlaces['서울']!.firstWhere((p) => p.name == '마포구');
+    const here = Place('성내2동', 37.53, 127.12, isCurrent: true, code: '1174060000', area: '서울특별시 강동구');
+
+    setUp(() {
+      saved.clear();
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('home_widget'), (c) async {
+        if (c.method == 'saveWidgetData') saved.add(jsonDecode((c.arguments as Map)['data'] as String) as Map<String, dynamic>);
+        return true;
+      });
+    });
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    // 예시 데이터는 0.7초 늦게 온다. 다른 동네 받기까지 기다린다.
+    Future<void> settle() => Future<void>.delayed(const Duration(seconds: 3));
+
+    Future<AppState> start(List<Place> picked) async {
+      final s = await AppState.load();
+      await s.completeOnboarding(picked: picked, sens: s.sensitivity);
+      await s.setLocationConsent(true);
+      await settle();
+      return s;
+    }
+
+    test('처음엔 현재 위치', () async {
+      await start([here, gangdong, mapo]);
+      expect(widgetPlace(), '성내2동');
+      expect(widgetCurrent(), isTrue);
+    });
+
+    test('다른 동네를 내 집으로 고정해도 위젯은 현재 위치', () async {
+      final s = await start([here, gangdong, mapo]);
+      await s.toggleHome(mapo);
+      await settle();
+      expect(s.places.first, mapo, reason: '목록에선 내 집이 맨 위');
+      expect(widgetPlace(), '성내2동');
+      expect(widgetCurrent(), isTrue);
+    });
+
+    test('현재 위치를 내 집으로 고정해도(줄이 합쳐져도) 위젯은 현재 위치 표시', () async {
+      final s = await start([here, gangdong]);
+      await s.toggleHome(here);
+      await settle();
+      expect(s.places.where((p) => p.isCurrent), isEmpty);
+      expect(widgetPlace(), '성내2동');
+      expect(widgetCurrent(), isTrue);
+    });
+
+    test('위치 동의를 철회하면 현재 위치가 사라지고 내 집', () async {
+      final s = await start([here, gangdong, mapo]);
+      await s.toggleHome(mapo);
+      await s.setLocationConsent(false);
+      await settle();
+      expect(widgetPlace(), '마포구');
+      expect(widgetCurrent(), isFalse);
+    });
+
+    test('철회했는데 내 집도 없으면 목록 맨 앞', () async {
+      final s = await start([here, gangdong, mapo]);
+      await s.selectPlace(2);
+      await settle();
+      await s.setLocationConsent(false);
+      await settle();
+      expect(widgetPlace(), gangdong.name);
+      expect(widgetCurrent(), isFalse);
+    });
+
+    test('위치를 모르면 앱을 열 때도 내 집부터', () async {
+      final s = await start([gangdong, mapo]);
+      await s.toggleHome(mapo);
+      await settle();
+      expect(widgetPlace(), '마포구');
+      final again = await AppState.load();
+      expect(again.place, mapo);
+    });
+
+    test('현재 위치 줄을 지우면 내 집', () async {
+      final s = await start([here, gangdong, mapo]);
+      await s.toggleHome(mapo);
+      await s.removePlace(s.places.indexOf(here));
+      await settle();
+      expect(widgetPlace(), '마포구');
+    });
+
+    test('민감 항목을 바꾸면 위젯 점수도 다시 계산', () async {
+      final s = await start([gangdong]);
+      final before = saved.length;
+      await s.setSensitivity(const Sensitivity(dust: true, heat: true, cold: true, pollen: true));
+      await settle();
+      expect(saved.length, greaterThan(before));
+    });
   });
 }

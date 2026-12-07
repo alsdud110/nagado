@@ -65,6 +65,9 @@ class AppState extends ChangeNotifier {
   bool _locating = false;
   DateTime? _locatedAt;
 
+  /// 지금 있는 동(위치를 잡은 결과). 내 집 동에 있어서 목록에 따로 줄이 없어도 남는다. 모르면 null.
+  Place? _here;
+
   DayConditions? conditions;
   bool loading = false;
   Object? error;
@@ -87,6 +90,9 @@ class AppState extends ChangeNotifier {
     s.rainAlert = prefs.getBool(_kRainAlert) ?? false;
     s.locationConsent = prefs.getBool(_kLocConsent);
     s.locationConsentAt = DateTime.tryParse(prefs.getString(_kLocConsentAt) ?? '');
+    s._here = s.places.where((p) => p.isCurrent).firstOrNull;
+    // 지금 위치를 모르면 내 집부터 보여 준다(위치를 잡으면 locateAndShow 가 바꾼다).
+    if (s._here == null && s.places.contains(s.home)) s.selected = s.places.indexOf(s.home!);
     final sc = prefs.getInt(_kScenario) ?? 0;
     s._repo = SampleRepository(SampleScenario.values[sc.clamp(0, SampleScenario.values.length - 1)]);
     return s;
@@ -106,6 +112,7 @@ class AppState extends ChangeNotifier {
   Future<void> completeOnboarding({required List<Place> picked, required Sensitivity sens}) async {
     places = [...picked];
     selected = 0;
+    _here = places.where((p) => p.isCurrent).firstOrNull;
     sensitivity = sens;
     onboarded = true;
     await _savePlaces();
@@ -144,9 +151,34 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// 홈 화면 위젯은 목록 맨 앞 동네(내 집 또는 현재 위치)를 보여 준다.
+  /// 홈 화면 위젯이 보여 줄 곳: 늘 지금 위치. 모르면 내 집, 그것도 없으면 목록 맨 앞.
+  /// (보여 줄 이름, 날씨를 가져올 목록 줄) — 내 집 동에 있으면 현재 위치 줄이 내 집 줄과 합쳐져 있다.
+  (Place, Place)? get _widgetTarget {
+    final h = _here;
+    if (h != null) {
+      final row = places.contains(h) ? h : places.where((p) => _sameDong(p, h)).firstOrNull;
+      if (row != null) return (h, row);
+    }
+    if (places.contains(home)) return (home!, home!);
+    return places.isEmpty ? null : (places.first, places.first);
+  }
+
   void _syncWidget(Place p, DayConditions c) {
-    if (places.isNotEmpty && p == places.first) unawaited(HomeWidgetSync.push(p, c, sensitivity));
+    final t = _widgetTarget;
+    if (t != null && t.$2 == p) unawaited(HomeWidgetSync.push(t.$1, c, sensitivity));
+  }
+
+  /// 위치·위치 동의·목록·민감 항목이 바뀌면 위젯도 바로 맞춘다(날씨를 새로 받을 때만 바뀌면
+  /// 동의를 철회해도 위젯에 현재 동네가 남는다). 그 곳 날씨가 아직 없으면 받아 온다.
+  void _syncWidgetNow() {
+    final row = _widgetTarget?.$2;
+    if (row == null) return;
+    final c = _cache[row];
+    if (c != null) {
+      _syncWidget(row, c);
+    } else {
+      unawaited(_loadQuietly(row));
+    }
   }
 
   /// 선택한 곳 말고 나머지 동네도 목록 점수용으로 받아 둔다. 실패해도 조용히 넘어간다.
@@ -212,6 +244,7 @@ class AppState extends ChangeNotifier {
     await _prefs.setInt(_kSelected, selected);
     await _prefs.setString(_kHome, jsonEncode(p.toJson()));
     notifyListeners();
+    _syncWidgetNow();
     return true;
   }
 
@@ -224,6 +257,7 @@ class AppState extends ChangeNotifier {
       await _prefs.remove(_kHome);
     }
     final wasSelected = i == selected;
+    if (places[i].isCurrent) _here = null;
     places = [...places]..removeAt(i);
     if (wasSelected) {
       selected = 0;
@@ -233,6 +267,7 @@ class AppState extends ChangeNotifier {
     await _savePlaces();
     await _prefs.setInt(_kSelected, selected);
     notifyListeners();
+    _syncWidgetNow();
     if (wasSelected) await refresh();
   }
 
@@ -240,6 +275,7 @@ class AppState extends ChangeNotifier {
     sensitivity = s;
     await _prefs.setString(_kSens, jsonEncode(s.toJson()));
     notifyListeners();
+    _syncWidgetNow();
   }
 
   /// 켤 때 알림 권한을 묻는다. 거절하면 바꾸지 않고 false.
@@ -292,6 +328,7 @@ class AppState extends ChangeNotifier {
       selected = reload ? 0 : rest.indexOf(cur!).clamp(0, rest.length - 1);
       _cache.removeWhere((p, _) => p.isCurrent);
       _locatedAt = null;
+      _here = null;
       await _savePlaces();
       await _prefs.setInt(_kSelected, selected);
     }
@@ -300,6 +337,7 @@ class AppState extends ChangeNotifier {
     await _prefs.setBool(_kLocConsent, on);
     await _prefs.setString(_kLocConsentAt, locationConsentAt!.toIso8601String());
     notifyListeners();
+    _syncWidgetNow();
     if (reload) await refresh();
     return true;
   }
@@ -324,9 +362,19 @@ class AppState extends ChangeNotifier {
         final atHome = h != null && _sameDong(r.place, h);
         places = [?h, if (!atHome) r.place, ...places.where((p) => !p.isCurrent && p != h)];
         selected = atHome ? 0 : places.indexOf(r.place);
+        _here = r.place;
         await _savePlaces();
         await _prefs.setInt(_kSelected, selected);
         notifyListeners();
+        _syncWidgetNow();
+        await refresh();
+      } else if (places.contains(home)) {
+        // 지금 위치를 모르면 내 집을 보여 준다(홈 화면·위젯 모두).
+        _here = null;
+        selected = places.indexOf(home!);
+        await _prefs.setInt(_kSelected, selected);
+        notifyListeners();
+        _syncWidgetNow();
         await refresh();
       }
       return r;
