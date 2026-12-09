@@ -77,7 +77,7 @@ List<WidgetSnapshot> widgetSnapshots(DayConditions c, [Sensitivity s = const Sen
         }(),
     ];
 
-String _mm(double? v) {
+String rainMmLabel(double? v) {
   if (v == null || v <= 0) return '';
   return v < 1 ? '1mm 미만' : '${v.round()}mm';
 }
@@ -93,14 +93,14 @@ List<WidgetLine> widgetLines(DayConditions c, int i, ScoreResult r) {
   String? rainDetail;
   if (h.precip) {
     final end = c.hours.indexWhere((x) => !x.precip, i + 1);
-    final mm = _mm(h.rainMm);
+    final mm = rainMmLabel(h.rainMm);
     rain = WidgetLine(mm.isEmpty ? '지금 비' : '지금 비 · 시간당 $mm', tone: WidgetTone.rain, icon: WidgetIcon.rain, bold: true, accent: '지금 비');
     rainDetail = [if (end != -1) '${c.hours[end].hour}시 그침', temp, if (end == -1 && dust != null) dust].join(' · ');
   } else {
     final start = c.hours.indexWhere((x) => x.precip || x.pop >= 60, i + 1);
     if (start != -1) {
       final s = c.hours[start];
-      final mm = _mm(s.rainMm);
+      final mm = rainMmLabel(s.rainMm);
       final head = '${s.hour}시부터 비';
       rain = WidgetLine(mm.isEmpty ? head : '$head · $mm', tone: WidgetTone.rain, icon: WidgetIcon.rain, bold: true, accent: head);
       final end = c.hours.indexWhere((x) => !x.precip && x.pop < 60, start + 1);

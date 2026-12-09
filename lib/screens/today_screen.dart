@@ -4,6 +4,7 @@ import '../data/app_state.dart';
 import '../data/location.dart';
 import '../data/models.dart';
 import '../data/score.dart';
+import '../data/widget_summary.dart' show rainMmLabel;
 import '../theme/tokens.dart';
 import '../ui/ad_banner.dart';
 import '../ui/korean.dart';
@@ -326,6 +327,28 @@ class _BreakdownState extends State<_Breakdown> {
     Reason.wind: '바람', Reason.uv: '자외선', Reason.pollen: '꽃가루', Reason.humid: '습도',
   };
 
+  /// 그 시간의 기온·강수확률·바람. 감점이 없어도 보인다.
+  static String _weather(HourPoint h, ScoreResult r) {
+    final feel = r.feelsLike != h.temp.round() ? ' (체감 ${r.feelsLike}℃)' : '';
+    return '${h.temp.round()}℃$feel · 강수확률 ${h.pop}% · 바람 ${h.wind.round()}m/s';
+  }
+
+  /// 감점 줄 옆에 붙는 그 시간의 값.
+  static String _value(Reason reason, DayConditions c, int i, ScoreResult r) {
+    final h = c.hours[i];
+    return switch (reason) {
+      Reason.rain => rainMmLabel(h.rainMm).isEmpty ? '오는 중' : '시간당 ${rainMmLabel(h.rainMm)}',
+      Reason.pop => '${h.pop}%',
+      Reason.cold => '체감 ${r.feelsLike}℃',
+      Reason.hot => '${h.temp.round()}℃',
+      Reason.dust => r.dustGrade == null ? dustUnknownLabel : dustGradeLabels[r.dustGrade!],
+      Reason.wind => '${h.wind.round()}m/s',
+      Reason.uv => uvLevelLabels[uvLevel(h.uv)],
+      Reason.pollen => c.pollen.label,
+      Reason.humid => '습도 ${h.humidity}%',
+    };
+  }
+
   Widget _arrow(IconData icon, String label, int to) {
     final ok = to >= 0 && to < widget.c.hours.length;
     return IconButton(
@@ -361,6 +384,8 @@ class _BreakdownState extends State<_Breakdown> {
               const SizedBox(width: AppSpace.md),
               Flexible(child: Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(keepWords(r.grade.phrase(r.score, c.fetchedAt)), style: AppText.headline.copyWith(color: fg)))),
             ]),
+            const SizedBox(height: AppSpace.sm),
+            Text(_weather(c.hours[i], r), style: AppText.body.copyWith(color: AppColors.inkSoft, fontSize: 14)),
             const SizedBox(height: AppSpace.lg),
             Container(height: 1, color: AppColors.line),
             if (r.penalties.isEmpty)
@@ -374,6 +399,8 @@ class _BreakdownState extends State<_Breakdown> {
                     child: Row(children: [
                       Text(_names[p.reason]!, style: AppText.body),
                       const Spacer(),
+                      Text(_value(p.reason, c, i, r), style: AppText.body.copyWith(color: AppColors.inkSoft, fontSize: 14)),
+                      const SizedBox(width: AppSpace.md),
                       Text('−${p.points}', style: AppText.body.copyWith(fontFamily: AppText.numberFamily, fontWeight: FontWeight.w700)),
                     ]),
                   ),
