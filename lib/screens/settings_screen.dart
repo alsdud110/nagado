@@ -1,4 +1,6 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/app_state.dart';
@@ -60,13 +62,10 @@ class SettingsScreen extends StatelessWidget {
               if (!await app.setMorningAlert(v) && context.mounted) showAppSnack(context, _noPermission);
             }),
             _TapRow('알림 시간', _hhmm(app.morningAlertMinutes), () async {
-              final t = await showTimePicker(
-                context: context,
-                initialTime: TimeOfDay(hour: app.morningAlertMinutes ~/ 60, minute: app.morningAlertMinutes % 60),
-              );
-              if (t != null) {
-                final ok = await app.setMorningAlert(true, t.hour * 60 + t.minute);
-                if (context.mounted) showAppToast(context, ok ? '매일 ${_hhmm(t.hour * 60 + t.minute)}에 알려 줄게요' : _noPermission);
+              final m = await _pickTime(context, app.morningAlertMinutes);
+              if (m != null) {
+                final ok = await app.setMorningAlert(true, m);
+                if (context.mounted) showAppToast(context, ok ? '매일 ${_hhmm(m)}에 알려 줄게요' : _noPermission);
               }
             }),
             _SwitchRow('비 오기 전 알림', '3시간 안에 비가 오면 1시간 전에 알려요', app.rainAlert, (v) async {
@@ -93,15 +92,17 @@ class SettingsScreen extends StatelessWidget {
 
   static final _privacyUrl = Uri.parse('https://alsdud110.github.io/nagado/privacy/');
 
+  Future<void> _openPrivacy(BuildContext context) => _open(context, _privacyUrl.toString());
+
   /// 브라우저로 연다. 못 열면 주소를 알려 준다.
-  Future<void> _openPrivacy(BuildContext context) async {
+  static Future<void> _open(BuildContext context, String url) async {
     var ok = false;
     try {
-      ok = await launchUrl(_privacyUrl, mode: LaunchMode.externalApplication);
+      ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     } catch (e) {
-      debugPrint('open privacy failed: $e');
+      debugPrint('open $url failed: $e');
     }
-    if (!ok && context.mounted) showAppSnack(context, '브라우저에서 alsdud110.github.io/nagado/privacy 를 열어 주세요');
+    if (!ok && context.mounted) showAppSnack(context, '브라우저에서 ${url.replaceFirst('https://', '')} 를 열어 주세요');
   }
 
   static const _noPermission = '알림 권한이 꺼져 있어요. 휴대폰 설정에서 켜 주세요';
@@ -109,6 +110,34 @@ class SettingsScreen extends StatelessWidget {
   static String _hhmm(int m) {
     final h = m ~/ 60, mm = m % 60;
     return '${h < 12 ? '오전' : '오후'} ${h % 12 == 0 ? 12 : h % 12}:${mm.toString().padLeft(2, '0')}';
+  }
+
+  /// 아이폰 알람처럼 오전/오후·시·분 휠. 저장을 누르면 자정부터 분을 돌려준다.
+  static Future<int?> _pickTime(BuildContext context, int initial) {
+    var m = initial;
+    return showAppSheet<int>(context, (ctx) => Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.md, AppSpace.xl, AppSpace.lg),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text('취소', style: AppText.label.copyWith(color: AppColors.inkSoft))),
+              Expanded(child: Text('알림 시간', textAlign: TextAlign.center, style: AppText.headline.copyWith(fontSize: 18))),
+              TextButton(onPressed: () => Navigator.of(ctx).pop(m), child: Text('저장', style: AppText.label.copyWith(color: AppColors.ink))),
+            ]),
+            SizedBox(
+              height: 216,
+              child: Localizations.override(
+                context: ctx,
+                locale: const Locale('ko'),
+                delegates: GlobalCupertinoLocalizations.delegates,
+                child: CupertinoDatePicker(
+                  mode: CupertinoDatePickerMode.time,
+                  initialDateTime: DateTime(2000, 1, 1, initial ~/ 60, initial % 60),
+                  onDateTimeChanged: (d) => m = d.hour * 60 + d.minute,
+                ),
+              ),
+            ),
+          ]),
+        ));
   }
 
   void _showFormula(BuildContext context) => showAppSheet<void>(context, (ctx) => ListView(
@@ -144,16 +173,32 @@ class SettingsScreen extends StatelessWidget {
           Text('데이터 출처', style: AppText.headline),
           const SizedBox(height: AppSpace.md),
           LineStagger(children: [
-            for (final t in const [
-              '기상청 단기예보 · 생활기상지수 · 꽃가루농도위험지수',
-              '한국환경공단 에어코리아 대기오염정보',
-              '한국천문연구원 출몰시각 정보',
-              '행정동 경계: 통계청 SGIS(공공누리 1유형) 가공 vuski/admdongkor, CC BY 4.0',
+            // 스토어 정책(정부 정보 출처 링크)상 원본 자료 주소를 눌러 열 수 있게 둔다.
+            for (final (t, url) in const [
+              ('기상청 단기예보', 'https://www.data.go.kr/data/15084084/openapi.do'),
+              ('기상청 생활기상지수(자외선)', 'https://www.data.go.kr/data/15085288/openapi.do'),
+              ('기상청 꽃가루농도위험지수', 'https://www.data.go.kr/data/15085289/openapi.do'),
+              ('한국환경공단 에어코리아 대기오염정보', 'https://www.data.go.kr/data/15073861/openapi.do'),
+              ('한국천문연구원 출몰시각 정보', 'https://www.data.go.kr/data/15012688/openapi.do'),
+              ('행정동 경계: 통계청 SGIS(공공누리 1유형) 가공 vuski/admdongkor, CC BY 4.0', 'https://github.com/vuski/admdongkor'),
             ])
-              Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(keepWords('· $t'), style: AppText.body.copyWith(fontSize: 14))),
+              InkWell(
+                onTap: () => _open(ctx, url),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(keepWords('· $t'), style: AppText.body.copyWith(fontSize: 14)),
+                    Text('  ${url.replaceFirst('https://', '')}',
+                        style: AppText.caption.copyWith(fontSize: 12, decoration: TextDecoration.underline)),
+                  ]),
+                ),
+              ),
           ]),
           const SizedBox(height: AppSpace.md),
-          Text(keepWords('공공데이터포털(data.go.kr)을 통해 받아요. 예보라서 실제와 다를 수 있어요.'), style: AppText.caption.copyWith(fontSize: 12.5)),
+          Text(keepWords('공공데이터포털(data.go.kr)을 통해 받아요. 예보라서 실제와 다를 수 있어요. 공식 예보와 특보는 기상청 날씨누리(kma.go.kr)에서 확인하세요.'),
+              style: AppText.caption.copyWith(fontSize: 12.5)),
+          const SizedBox(height: AppSpace.sm),
+          Text(keepWords('이 앱은 정부 기관을 대표하지 않으며 정부와 제휴 관계가 없어요.'), style: AppText.caption.copyWith(fontSize: 12.5)),
           const SizedBox(height: AppSpace.lg),
           SizedBox(width: double.infinity, child: TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text('확인', style: AppText.label.copyWith(color: AppColors.ink)))),
         ]),
