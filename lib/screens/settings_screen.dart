@@ -82,7 +82,7 @@ class SettingsScreen extends StatelessWidget {
             _TapRow('처음 안내 다시 보기', '', () => app.resetOnboarding()),
           ]),
           const SizedBox(height: AppSpace.xl),
-          Text('나가도 돼? 1.0.0', style: AppText.caption),
+          Text('나가도 돼? 1.0.1', style: AppText.caption),
         ],
       ),
     );
