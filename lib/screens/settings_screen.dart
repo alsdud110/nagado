@@ -175,11 +175,10 @@ class SettingsScreen extends StatelessWidget {
           LineStagger(children: [
             // 스토어 정책(정부 정보 출처 링크)상 원본 자료 주소를 눌러 열 수 있게 둔다.
             for (final (t, url) in const [
-              ('기상청 단기예보', 'https://www.data.go.kr/data/15084084/openapi.do'),
-              ('기상청 생활기상지수(자외선)', 'https://www.data.go.kr/data/15085288/openapi.do'),
-              ('기상청 꽃가루농도위험지수', 'https://www.data.go.kr/data/15085289/openapi.do'),
-              ('한국환경공단 에어코리아 대기오염정보', 'https://www.data.go.kr/data/15073861/openapi.do'),
-              ('한국천문연구원 출몰시각 정보', 'https://www.data.go.kr/data/15012688/openapi.do'),
+              // data.go.kr 은 해외 심사자에게 응답 시간 초과(2026-12-11 Play 반려) → 기관 공식 사이트만 둔다.
+              ('기상청 단기예보·생활기상지수(자외선)·꽃가루농도위험지수: 기상청 날씨누리', 'https://www.weather.go.kr/w/index.do'),
+              ('대기오염정보(미세먼지): 한국환경공단 에어코리아', 'https://www.airkorea.or.kr/web/'),
+              ('출몰시각 정보(일출·일몰): 한국천문연구원', 'https://www.kasi.re.kr/'),
               ('행정동 경계: 통계청 SGIS(공공누리 1유형) 가공 vuski/admdongkor, CC BY 4.0', 'https://github.com/vuski/admdongkor'),
             ])
               InkWell(
@@ -195,7 +194,7 @@ class SettingsScreen extends StatelessWidget {
               ),
           ]),
           const SizedBox(height: AppSpace.md),
-          Text(keepWords('공공데이터포털(data.go.kr)을 통해 받아요. 예보라서 실제와 다를 수 있어요. 공식 예보와 특보는 기상청 날씨누리(kma.go.kr)에서 확인하세요.'),
+          Text(keepWords('공공데이터포털을 통해 받아요. 예보라서 실제와 다를 수 있어요. 공식 예보와 특보는 위 기관 사이트에서 확인하세요.'),
               style: AppText.caption.copyWith(fontSize: 12.5)),
           const SizedBox(height: AppSpace.sm),
           Text(keepWords('이 앱은 정부 기관을 대표하지 않으며 정부와 제휴 관계가 없어요.'), style: AppText.caption.copyWith(fontSize: 12.5)),
