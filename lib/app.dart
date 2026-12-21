@@ -85,7 +85,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (app.conditions == null && !app.loading) unawaited(app.refresh());
     // 온보딩에서 방금 찾았으면 2분 간격 제한으로 다시 찾지 않는다. 앱을 새로 열면 늘 찾는다.
     if (app.locationConsent == true) {
-      await app.locateAndShow();
+      await app.locateOnLaunch();
       return;
     }
     if (app.locationConsent == null && mounted) await askLocationConsent(context);

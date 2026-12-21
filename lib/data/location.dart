@@ -14,8 +14,12 @@ class LocationOk extends LocationResult {
 }
 
 class LocationFail extends LocationResult {
-  const LocationFail(this.message);
+  const LocationFail(this.message, {this.retryable = false});
   final String message;
+
+  /// 위치를 제때 못 잡았을 뿐(권한·위치 서비스·국외 문제가 아님) — 잠시 뒤 다시 찾으면 될 수 있다.
+  /// 권한 실패는 다시 찾으면 권한 팝업이 또 뜨므로 false.
+  final bool retryable;
 }
 
 /// 현재 위치를 한 번 잡아 행정동으로 바꾼다. 동을 가리려면 100m 안팎 정확도가 필요해서
@@ -33,13 +37,13 @@ Future<LocationResult> currentPlace() async {
       return const LocationFail('위치 권한이 없어서 직접 동네를 골라 주세요');
     }
     final (pos, index) = await (_position(), DongIndex.load()).wait;
-    if (pos == null) return const LocationFail('위치를 찾지 못했어요. 직접 골라 주세요');
+    if (pos == null) return const LocationFail('위치를 찾지 못했어요. 직접 골라 주세요', retryable: true);
     final dong = index.find(pos.latitude, pos.longitude);
     if (dong == null) return const LocationFail('국내에서만 현재 위치를 쓸 수 있어요');
     return LocationOk(Place(dong.name, dong.lat, dong.lon, isCurrent: true, code: dong.code, area: '${dong.sido} ${dong.sgg}'));
   } catch (e) {
     debugPrint('location failed: $e');
-    return const LocationFail('위치를 찾지 못했어요. 직접 골라 주세요');
+    return const LocationFail('위치를 찾지 못했어요. 직접 골라 주세요', retryable: true);
   }
 }
 
