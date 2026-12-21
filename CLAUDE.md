@@ -109,6 +109,8 @@ tool/  build_dong.js(행정동 경계 → assets/dong.json) · build_areas_sql.j
   - Android 는 `forceLocationManager: true` 로 잡는다. Google 경로는 '위치 정확도 켜기' 팝업을 띄우고, 팝업이 떠 있는 동안 제한 시간이 흘러 실패한다. 이 실패 때문에 다시 돌아와 다시 시도하는 무한 반복이 생겼다.
   - 2분 간격 제한은 성공이 아니라 **시도한 시각** 기준이다.
   - 앱을 열면 저장된 동네 날씨부터 띄우고, 그다음 위치를 찾는다(빈 화면 방지).
+  - 앱을 켤 때(`AppState.locateOnLaunch`) 위치를 제때 못 잡으면(`LocationFail.retryable`) 5초 뒤 한 번 더 찾는다. 권한·위치 서비스 실패는 다시 찾지 않는다(권한 팝업 반복 방지).
+  - `refresh()` 는 마지막 요청 결과만 화면에 쓴다(`_refreshSeq`). 늦게 끝난 이전 동네 응답이 지금 위치 날씨를 덮어써서 새로고침해야 고쳐지던 문제(2026-12-21).
   - 경계 데이터 다시 만들기: vuski/admdongkor 최신 `HangJeongDong_ver*.geojson` → `node tool/build_dong.js <geojson> assets/dong.json 0.0005`. 출처 표기(SGIS·CC BY 4.0)는 설정 > 데이터 출처에 유지한다.
 - 서버에는 5km 격자(nx,ny)와 시군구 코드만 보낸다(`spotFor`). 동 이름과 좌표는 보내지 않는다(위치정보법 이슈 — 출시 전 위치기반서비스사업 신고 여부 KISA 확인 필요).
 - 사용자에게는 일반화된 오류 문구, 상세는 `debugPrint`/서버 로그만.

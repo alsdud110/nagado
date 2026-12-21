@@ -129,24 +129,32 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 마지막으로 시작한 [refresh] 번호. 앞선 요청이 늦게 끝나도 화면을 덮어쓰지 않게 한다.
+  /// (앱을 켜면 저장된 동네 날씨를 받는 중에 위치를 잡아 새 동네를 또 받는다. 저장된 동네 쪽이
+  /// 즉시 수집 대기로 더 오래 걸리면, 늦게 온 그 결과가 지금 위치 날씨를 덮어써서 새로고침해야 고쳐졌다.)
+  int _refreshSeq = 0;
+
   Future<void> refresh() async {
     final p = place;
     if (p == null) return;
+    final seq = ++_refreshSeq;
     loading = true;
     error = null;
     notifyListeners();
     try {
-      conditions = await _source.load(p);
-      _cache[p] = conditions!;
+      final c = await _source.load(p);
+      _cache[p] = c;
+      _syncWidget(p, c);
+      if (seq != _refreshSeq) return; // 더 새 요청이 있다 — 목록 점수용으로 받아 두기만 한다.
+      conditions = c;
       unawaited(_loadOthers(p));
-      if (rainAlert) unawaited(_scheduleRain(conditions!));
-      _syncWidget(p, conditions!);
+      if (rainAlert) unawaited(_scheduleRain(c));
     } catch (e, st) {
       // 사용자에게는 일반 문구만 보여주고, 상세는 로그로만 남긴다.
       debugPrint('conditions load failed: $e\n$st');
-      error = e;
+      if (seq == _refreshSeq) error = e;
     } finally {
-      loading = false;
+      if (seq == _refreshSeq) loading = false;
       notifyListeners();
     }
   }
@@ -342,6 +350,23 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// 위치를 잡는 함수. 테스트에서 바꿔 끼운다.
+  @visibleForTesting
+  Future<LocationResult> Function() locate = currentPlace;
+
+  /// 앱을 켰을 때. 막 켠 기기는 GPS 가 아직 위치를 못 잡아 제한 시간(15초) 안에 실패하곤 한다 —
+  /// 그대로 두면 지난번 동네가 남아 새로고침을 눌러야 고쳐졌다. 제때 못 잡은 경우만 [retryAfter] 뒤에 한 번 더 찾는다
+  /// (권한·위치 서비스 문제는 다시 찾아도 같고, 권한 팝업이 또 뜨므로 다시 찾지 않는다).
+  Future<LocationResult?> locateOnLaunch({Duration retryAfter = const Duration(seconds: 5)}) async {
+    final r = await locateAndShow();
+    if (r is! LocationFail || !r.retryable) return r;
+    final tried = _locatedAt;
+    await Future<void>.delayed(retryAfter);
+    // 그새 다른 곳(앱 복귀·새로고침)에서 다시 찾았으면 그 결과를 둔다.
+    if (_locatedAt != tried) return null;
+    return locateAndShow(force: true);
+  }
+
   /// 동의했으면 위치를 다시 잡아 '현재 위치'를 맨 앞에 두고 첫 화면에 보여 준다.
   /// 동의 전·이미 찾는 중·[_relocateGap] 안에 다시 부르면(force 아니면) 아무것도 안 하고 null.
   Future<LocationResult?> locateAndShow({bool force = false}) async {
@@ -353,7 +378,7 @@ class AppState extends ChangeNotifier {
     // 실패 뒤 곧바로 다시 찾으면 팝업 → 닫힘 → 다시 찾기가 끝없이 되풀이된다.
     _locatedAt = DateTime.now();
     try {
-      final r = await currentPlace();
+      final r = await locate();
       if (r is LocationOk) {
         // 동네가 바뀌었을 수 있으니 이전 현재 위치 값은 버린다(같은 '현재 위치' 키를 쓴다).
         _cache.removeWhere((p, _) => p.isCurrent);

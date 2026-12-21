@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nagado/data/app_state.dart';
+import 'package:nagado/data/location.dart';
 import 'package:nagado/data/models.dart';
 import 'package:nagado/data/places.dart';
 import 'package:nagado/data/repository.dart';
@@ -68,6 +69,52 @@ void main() {
     // 예시 데이터는 0.7초 늦게 온다.
     await Future<void>.delayed(const Duration(seconds: 1));
     expect(s.cached(mapo), isNotNull);
+  });
+
+  group('앱을 켤 때 현재 위치', () {
+    const here = Place('성내2동', 37.53, 127.12, isCurrent: true, code: '1174060000', area: '서울특별시 강동구');
+    const old = Place('교2동', 37.76, 128.90, isCurrent: true, code: '5115061500', area: '강원특별자치도 강릉시');
+
+    Future<AppState> opened() async {
+      final s = await AppState.load();
+      await s.completeOnboarding(picked: [old, gangdong], sens: s.sensitivity);
+      await s.setLocationConsent(true);
+      return s;
+    }
+
+    test('처음에 위치를 제때 못 잡으면 잠시 뒤 한 번 더 찾아 지금 위치 날씨로 바꾼다', () async {
+      final s = await opened();
+      var calls = 0;
+      s.locate = () async => ++calls == 1 ? const LocationFail('x', retryable: true) : const LocationOk(here);
+      final r = await s.locateOnLaunch(retryAfter: const Duration(milliseconds: 10));
+      expect(r, isA<LocationOk>());
+      expect(calls, 2);
+      expect(s.place, here);
+      expect(s.conditions, isNotNull);
+      expect(s.loading, isFalse);
+    });
+
+    test('권한 문제처럼 다시 찾아도 안 되는 실패는 다시 찾지 않는다(권한 팝업 반복 방지)', () async {
+      final s = await opened();
+      var calls = 0;
+      s.locate = () async {
+        calls++;
+        return const LocationFail('권한 없음');
+      };
+      await s.locateOnLaunch(retryAfter: const Duration(milliseconds: 10));
+      expect(calls, 1);
+    });
+
+    test('저장된 동네 날씨를 받는 중에 위치가 바뀌어도 지금 위치 날씨가 남는다', () async {
+      final s = await opened();
+      s.locate = () async => const LocationOk(here);
+      final first = s.refresh(); // 저장된 동네(교2동)
+      await s.locateOnLaunch(); // 성내2동으로 바뀌고 다시 받는다
+      await first;
+      expect(s.place, here);
+      expect(s.conditions, s.cached(here));
+      expect(s.loading, isFalse);
+    });
   });
 
   group('홈 화면 위젯은 늘 지금 위치, 모르면 내 집', () {

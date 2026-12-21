@@ -104,7 +104,11 @@ class _Body extends StatelessWidget {
               ),
           ]),
         ],
-        const SizedBox(height: AppSpace.xxxl),
+        // 광고: '오늘 시간대별' 바로 위(사용자 결정 2026-12-21). 못 받으면 자리를 차지하지 않아
+        // 간격은 이전과 같은 48(xl+xl). 광고가 있으면 위아래로 40씩 띄워 챙길 것·그래프와 붙지 않게 한다(잘못 누르기 방지).
+        const SizedBox(height: AppSpace.xl),
+        const AdBanner(),
+        const SizedBox(height: AppSpace.xl),
         SectionHead(
           label: MaskReveal('오늘 시간대별', style: AppText.label),
           trailing: PopText(
@@ -147,8 +151,6 @@ class _Body extends StatelessWidget {
           const SizedBox(width: AppSpace.sm),
           Text('점수를 깎는 항목', style: AppText.caption),
         ]),
-        // 광고는 끝까지 내려 본 사람에게만. 점수·그래프 곁에는 두지 않는다(잘못 누르기 쉬움).
-        const AdBanner(),
         const SizedBox(height: AppSpace.xl),
         Text('출처: 기상청 · 에어코리아 · 한국천문연구원', style: AppText.caption),
       ],
