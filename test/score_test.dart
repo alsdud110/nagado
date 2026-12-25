@@ -87,4 +87,13 @@ void main() {
     }
     expect(Grade.values.expand((g) => g.phrases).length, greaterThanOrEqualTo(20));
   });
+
+  test('옷차림: 체감온도 경계', () {
+    expect(OutingScore.outfit(28), '민소매·반바지');
+    expect(OutingScore.outfit(27), '반팔·얇은 셔츠');
+    expect(OutingScore.outfit(12), '자켓·가디건');
+    expect(OutingScore.outfit(5), '코트·히트텍');
+    expect(OutingScore.outfit(4), '패딩·두꺼운 코트');
+    expect(OutingScore.outfit(-10), '패딩·두꺼운 코트');
+  });
 }

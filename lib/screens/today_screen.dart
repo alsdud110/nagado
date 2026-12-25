@@ -89,6 +89,12 @@ class _Body extends StatelessWidget {
         ScoreMeter(score: r.score, color: fg),
         const SizedBox(height: AppSpace.xl),
         WordRise(headline, delay: const Duration(milliseconds: 500), textAlign: TextAlign.start, style: AppText.title.copyWith(fontSize: 24)),
+        const SizedBox(height: AppSpace.lg),
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Text('옷차림', style: AppText.label),
+          const SizedBox(width: AppSpace.sm),
+          Text(OutingScore.outfit(r.feelsLike), style: AppText.body.copyWith(color: AppColors.ink)),
+        ]),
         if (tips.isNotEmpty) ...[
           const SizedBox(height: AppSpace.lg),
           Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.sm, crossAxisAlignment: WrapCrossAlignment.center, children: [
