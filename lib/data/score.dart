@@ -188,6 +188,18 @@ class OutingScore {
     };
   }
 
+  /// 체감온도별 옷차림(흔히 쓰는 기온별 옷차림표 기준).
+  static String outfit(int feels) => switch (feels) {
+        >= 28 => '민소매·반바지',
+        >= 23 => '반팔·얇은 셔츠',
+        >= 20 => '긴팔·얇은 가디건',
+        >= 17 => '얇은 니트·맨투맨',
+        >= 12 => '자켓·가디건',
+        >= 9 => '트렌치코트·야상',
+        >= 5 => '코트·히트텍',
+        _ => '패딩·두꺼운 코트',
+      };
+
   static List<Tip> tips(DayConditions c, int i, ScoreResult r) {
     final h = c.hours[i];
     final upcoming = c.hours.skip(i).take(4);
